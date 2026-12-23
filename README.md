@@ -1,4 +1,4 @@
-# Royal Woo2PDF - Product Catalog & Price List for WooCommerce
+# Royal Woo2PDF - PDF Catalog
 
 Generate printable PDF product catalogs and price lists directly from your WooCommerce store with full Bengali font support, multiple visual templates, color presets, atomic file saving, a permanent `latest.pdf` link, WP-Cron automation, and a lightweight download shortcode.
 
@@ -118,6 +118,19 @@ These features are planned for future releases and are not included in v26.12.23
 - Password-protected wholesale catalog
 
 ## Changelog
+
+### [26.12.23.3] - 2026-12-23
+- Upgraded the PDF cover page to true full-bleed A4 Portrait and Landscape vector SVG designs with zero margins and no running header/footer on page 1.
+- Added a **Cover Page Design** dropdown in Settings (**Match Catalog Template**, **Executive Gradient**, **Diagonal Split**, **Dark Geometric**, **Sidebar Editorial**, **Modern Wave**, **Minimal Luxury Frame**, **Bold Spotlight**) with a live color-aware mini-preview.
+- Improved Grid product card spacing with table-based badge rows and extra padding/line-height between badges, title, short description, and price box.
+
+### [26.12.23.2] - 2026-12-23
+- Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.
+- Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.
+- Added optional NEW badge (configurable day window) and FEATURED badge for products.
+- Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.
+- Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full) to optimize PDF file size.
+- Added Preview First Page button on the Generate tab to stream a quick sample PDF without touching `latest.pdf` or dated archives.
 
 ### [26.12.23.1] - 2026-12-23
 - Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order.

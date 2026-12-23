@@ -155,7 +155,11 @@ class RW2P_Updater {
 	}
 
 	/**
-	 * Inject update object into WordPress update_plugins transient when a newer release exists.
+	 * Inject update or no_update object into WordPress update_plugins transient.
+	 *
+	 * Populating no_update when no newer release is available (or when GitHub is
+	 * temporarily unreachable) ensures WordPress keeps showing the native
+	 * "Enable auto-updates" / "Disable auto-updates" toggle on the Plugins screen.
 	 *
 	 * @param object $transient Update plugins transient.
 	 * @return object
@@ -165,31 +169,46 @@ class RW2P_Updater {
 			return $transient;
 		}
 
-		$release = self::get_latest_release( false );
-		if ( ! $release || empty( $release['version'] ) || empty( $release['download_url'] ) ) {
-			return $transient;
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
+		}
+		if ( ! isset( $transient->no_update ) || ! is_array( $transient->no_update ) ) {
+			$transient->no_update = array();
 		}
 
-		if ( version_compare( $release['version'], RW2P_VERSION, '>' ) ) {
-			$update               = new stdClass();
-			$update->slug         = 'royal-woo2pdf';
-			$update->plugin       = RW2P_PLUGIN_BASENAME;
-			$update->new_version  = $release['version'];
-			$update->url          = 'https://github.com/' . RW2P_GITHUB_REPO;
-			$update->package      = $release['download_url'];
-			$update->requires     = '6.0';
-			$update->requires_php = '7.4';
+		$item               = new stdClass();
+		$item->id           = 'https://github.com/' . RW2P_GITHUB_REPO;
+		$item->slug         = 'royal-woo2pdf';
+		$item->plugin       = RW2P_PLUGIN_BASENAME;
+		$item->new_version  = RW2P_VERSION;
+		$item->url          = 'https://github.com/' . RW2P_GITHUB_REPO;
+		$item->package      = '';
+		$item->requires     = '6.0';
+		$item->requires_php = '7.4';
 
-			$icons   = self::get_icons();
-			$banners = self::get_banners();
-			if ( ! empty( $icons ) ) {
-				$update->icons = $icons;
-			}
-			if ( ! empty( $banners ) ) {
-				$update->banners = $banners;
-			}
+		$icons   = self::get_icons();
+		$banners = self::get_banners();
+		if ( ! empty( $icons ) ) {
+			$item->icons = $icons;
+		}
+		if ( ! empty( $banners ) ) {
+			$item->banners = $banners;
+		}
 
-			$transient->response[ RW2P_PLUGIN_BASENAME ] = $update;
+		$release = self::get_latest_release( false );
+		if (
+			is_array( $release ) &&
+			! empty( $release['version'] ) &&
+			! empty( $release['download_url'] ) &&
+			version_compare( $release['version'], RW2P_VERSION, '>' )
+		) {
+			$item->new_version                           = $release['version'];
+			$item->package                               = $release['download_url'];
+			$transient->response[ RW2P_PLUGIN_BASENAME ] = $item;
+			unset( $transient->no_update[ RW2P_PLUGIN_BASENAME ] );
+		} else {
+			$transient->no_update[ RW2P_PLUGIN_BASENAME ] = $item;
+			unset( $transient->response[ RW2P_PLUGIN_BASENAME ] );
 		}
 
 		return $transient;
@@ -214,7 +233,7 @@ class RW2P_Updater {
 		}
 
 		$info                = new stdClass();
-		$info->name          = 'Royal Woo2PDF - Product Catalog & Price List for WooCommerce';
+		$info->name          = 'Royal Woo2PDF - PDF Catalog';
 		$info->slug          = 'royal-woo2pdf';
 		$info->version       = $release['version'];
 		$info->author        = '<a href="https://www.royaltechbd.com/">Royal Technologies</a>';

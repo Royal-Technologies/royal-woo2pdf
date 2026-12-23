@@ -1,10 +1,10 @@
-=== Royal Woo2PDF - Product Catalog & Price List for WooCommerce ===
+=== Royal Woo2PDF - PDF Catalog ===
 Contributors: royaltechnologies
 Tags: woocommerce, pdf, catalog, price list, product catalog
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 26.12.23.1
+Stable tag: 26.12.23.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,19 @@ No. It appears only once under the first matching category in category order.
 5. Files archive manager.
 
 == Changelog ==
+
+= 26.12.23.3 =
+* Feature: Upgraded the PDF cover page to true full-bleed A4 Portrait and Landscape vector designs with zero margins and clean header/footer suppression on page 1.
+* Feature: Added Cover Page Design dropdown in Settings (Match Catalog Template, Executive Gradient, Diagonal Split, Dark Geometric, Sidebar Editorial, Modern Wave, Minimal Luxury Frame, Bold Spotlight) with live color-aware mini-preview.
+* Improvement: Improved Grid product card spacing using table-based badge rows and increased padding/line-height so badges, titles, descriptions, and prices have clean breathing room.
+
+= 26.12.23.2 =
+* Feature: Added optional PDF category bookmarks (sidebar outline).
+* Feature: Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.
+* Feature: Added optional NEW badge (configurable day window) and FEATURED badge for products.
+* Feature: Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.
+* Feature: Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full).
+* Feature: Added Preview First Page button on the Generate tab to preview a sample PDF without touching latest.pdf or archives.
 
 = 26.12.23.1 =
 * Feature: Added custom category ordering in Settings with drag-and-drop, Up/Down move buttons, and Reset Order.

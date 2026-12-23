@@ -79,13 +79,23 @@ class RW2P_Settings {
 			'show_stock_status'       => 1,
 			'show_sale_price'         => 1,
 			'show_discount_badge'     => 1,
+			'show_new_badge'          => 0,
+			'new_badge_days'          => 30,
+			'show_featured_badge'     => 0,
+			'enable_product_links'    => 1,
+			'show_whatsapp_order_link' => 0,
+			'whatsapp_order_text'     => __( 'Hello, I would like to order: {name} ({price})', 'royal-woo2pdf' ),
+			'use_bangla_numerals'     => 0,
 
 			// Design.
 			'catalog_template'        => 'classic',
 			'layout'                  => 'grid',
 			'grid_columns'            => 3,
 			'paper'                   => 'portrait',
+			'image_size'              => 'medium',
+			'enable_pdf_bookmarks'    => 0,
 			'show_cover_page'         => 1,
+			'cover_design'            => 'auto',
 			'category_page_break'     => 0,
 			'show_generated_date'     => 1,
 
@@ -121,6 +131,70 @@ class RW2P_Settings {
 				'description' => __( 'High-contrast dark header bars and punchy accent callouts for tech shops.', 'royal-woo2pdf' ),
 			),
 		);
+	}
+
+	/**
+	 * Return all available full-page cover page designs for the dropdown selector.
+	 *
+	 * @return array
+	 */
+	public static function get_cover_designs() {
+		return array(
+			'auto'               => array(
+				'label'       => __( 'Match Catalog Template (Auto)', 'royal-woo2pdf' ),
+				'description' => __( 'Automatically uses a matching full-page cover design for your selected template.', 'royal-woo2pdf' ),
+			),
+			'executive_gradient' => array(
+				'label'       => __( 'Executive Gradient (Full Color)', 'royal-woo2pdf' ),
+				'description' => __( 'Deep full-bleed primary gradient with subtle rings, white logo badge, and crisp accent lines.', 'royal-woo2pdf' ),
+			),
+			'diagonal_split'     => array(
+				'label'       => __( 'Diagonal Split (Modern)', 'royal-woo2pdf' ),
+				'description' => __( 'Dramatic diagonal primary canvas paired with a clean white editorial lower half.', 'royal-woo2pdf' ),
+			),
+			'geometric_dark'     => array(
+				'label'       => __( 'Dark Geometric (Tech)', 'royal-woo2pdf' ),
+				'description' => __( 'High-contrast dark slate background with layered geometric facets and bright accent bars.', 'royal-woo2pdf' ),
+			),
+			'sidebar_editorial'  => array(
+				'label'       => __( 'Sidebar Editorial (Magazine)', 'royal-woo2pdf' ),
+				'description' => __( 'Full-height vertical color band along the edge with tinted canvas and magazine spacing.', 'royal-woo2pdf' ),
+			),
+			'wave_modern'        => array(
+				'label'       => __( 'Modern Wave (Soft Tinted)', 'royal-woo2pdf' ),
+				'description' => __( 'Flowing layered SVG waves framing a soft tinted full-page surface and centered hero title.', 'royal-woo2pdf' ),
+			),
+			'luxury_frame'       => array(
+				'label'       => __( 'Minimal Luxury Frame (Boutique)', 'royal-woo2pdf' ),
+				'description' => __( 'Refined warm paper canvas with double hairline borders, corner ornaments, and airy type.', 'royal-woo2pdf' ),
+			),
+			'spotlight_bold'     => array(
+				'label'       => __( 'Bold Spotlight (Full Color)', 'royal-woo2pdf' ),
+				'description' => __( 'Vibrant full-page primary canvas with concentric spotlight arcs and a crisp white contact card.', 'royal-woo2pdf' ),
+			),
+		);
+	}
+
+	/**
+	 * Resolve effective cover design slug (handles 'auto' mapping to catalog template).
+	 *
+	 * @param string $cover_design  Saved cover_design value.
+	 * @param string $template_slug Saved catalog_template value.
+	 * @return string
+	 */
+	public static function resolve_cover_design( $cover_design, $template_slug ) {
+		$allowed = array_keys( self::get_cover_designs() );
+		if ( ! in_array( $cover_design, $allowed, true ) || 'auto' === $cover_design ) {
+			$map = array(
+				'classic' => 'executive_gradient',
+				'modern'  => 'wave_modern',
+				'minimal' => 'luxury_frame',
+				'bold'    => 'geometric_dark',
+			);
+			return isset( $map[ $template_slug ] ) ? $map[ $template_slug ] : 'executive_gradient';
+		}
+
+		return $cover_design;
 	}
 
 	/**
@@ -249,6 +323,12 @@ class RW2P_Settings {
 			'show_stock_status',
 			'show_sale_price',
 			'show_discount_badge',
+			'show_new_badge',
+			'show_featured_badge',
+			'enable_product_links',
+			'show_whatsapp_order_link',
+			'use_bangla_numerals',
+			'enable_pdf_bookmarks',
 			'show_cover_page',
 			'category_page_break',
 			'show_generated_date',
@@ -258,6 +338,12 @@ class RW2P_Settings {
 		foreach ( $checkbox_keys as $key ) {
 			$clean[ $key ] = ! empty( $input[ $key ] ) ? 1 : 0;
 		}
+
+		$new_badge_days          = isset( $input['new_badge_days'] ) ? absint( $input['new_badge_days'] ) : 30;
+		$clean['new_badge_days'] = max( 1, min( 365, $new_badge_days ? $new_badge_days : 30 ) );
+
+		$whatsapp_order_text          = isset( $input['whatsapp_order_text'] ) ? sanitize_text_field( $input['whatsapp_order_text'] ) : $defaults['whatsapp_order_text'];
+		$clean['whatsapp_order_text'] = '' !== trim( $whatsapp_order_text ) ? $whatsapp_order_text : $defaults['whatsapp_order_text'];
 
 		$allowed_sorts    = array( 'cat_name', 'cat_price_asc', 'cat_price_desc', 'menu_order', 'newest' );
 		$sort_by          = isset( $input['sort_by'] ) ? sanitize_key( $input['sort_by'] ) : 'cat_name';
@@ -276,6 +362,14 @@ class RW2P_Settings {
 
 		$paper          = isset( $input['paper'] ) ? sanitize_key( $input['paper'] ) : 'portrait';
 		$clean['paper'] = in_array( $paper, array( 'portrait', 'landscape' ), true ) ? $paper : 'portrait';
+
+		$allowed_covers        = array_keys( self::get_cover_designs() );
+		$cover_design          = isset( $input['cover_design'] ) ? sanitize_key( $input['cover_design'] ) : 'auto';
+		$clean['cover_design'] = in_array( $cover_design, $allowed_covers, true ) ? $cover_design : 'auto';
+
+		$allowed_image_sizes = array( 'thumbnail', 'woocommerce_thumbnail', 'medium', 'full' );
+		$image_size          = isset( $input['image_size'] ) ? sanitize_key( $input['image_size'] ) : 'medium';
+		$clean['image_size'] = in_array( $image_size, $allowed_image_sizes, true ) ? $image_size : 'medium';
 
 		// Automation.
 		$allowed_schedules      = array( 'off', 'daily', 'weekly' );
@@ -393,6 +487,34 @@ class RW2P_Settings {
 		$r = (int) round( $r + ( 255 - $r ) * $ratio );
 		$g = (int) round( $g + ( 255 - $g ) * $ratio );
 		$b = (int) round( $b + ( 255 - $b ) * $ratio );
+
+		return sprintf( '#%02x%02x%02x', $r, $g, $b );
+	}
+
+	/**
+	 * Convert a hex color to a darker shade hex color for deep PDF gradients.
+	 *
+	 * @param string $hex   Base hex color.
+	 * @param float  $ratio Blend ratio towards black (0.0 to 1.0).
+	 * @return string
+	 */
+	public static function shade_hex( $hex, $ratio = 0.3 ) {
+		$hex = ltrim( $hex, '#' );
+		if ( strlen( $hex ) === 3 ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		}
+		if ( strlen( $hex ) !== 6 ) {
+			return '#0f172a';
+		}
+
+		$ratio = max( 0.0, min( 1.0, (float) $ratio ) );
+		$r     = hexdec( substr( $hex, 0, 2 ) );
+		$g     = hexdec( substr( $hex, 2, 2 ) );
+		$b     = hexdec( substr( $hex, 4, 2 ) );
+
+		$r = (int) round( $r * ( 1 - $ratio ) );
+		$g = (int) round( $g * ( 1 - $ratio ) );
+		$b = (int) round( $b * ( 1 - $ratio ) );
 
 		return sprintf( '#%02x%02x%02x', $r, $g, $b );
 	}

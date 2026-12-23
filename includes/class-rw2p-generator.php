@@ -92,6 +92,52 @@ class RW2P_Generator {
 	}
 
 	/**
+	 * Convert ASCII digits (0-9) to Bengali digits.
+	 *
+	 * @param string|int|float $value Input value.
+	 * @return string
+	 */
+	public static function to_bangla_numerals( $value ) {
+		static $en = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
+		static $bn = array( '০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯' );
+		return str_replace( $en, $bn, (string) $value );
+	}
+
+	/**
+	 * Build a wa.me order URL for a product item.
+	 *
+	 * @param array  $item             Product item data (name, sku, price_text, url).
+	 * @param string $whatsapp_number  Shop WhatsApp number from settings.
+	 * @param string $message_template Message template supporting {name}, {sku}, {price}, {url}.
+	 * @return string URL or empty string if WhatsApp number has no digits.
+	 */
+	public static function build_whatsapp_order_url( $item, $whatsapp_number, $message_template = '' ) {
+		$digits = preg_replace( '/\D+/', '', (string) $whatsapp_number );
+		if ( '' === $digits ) {
+			return '';
+		}
+
+		$template = trim( (string) $message_template );
+		if ( '' === $template ) {
+			$template = __( 'Hello, I would like to order: {name} ({price})', 'royal-woo2pdf' );
+		}
+
+		$sku = isset( $item['sku'] ) && '' !== trim( (string) $item['sku'] ) ? trim( (string) $item['sku'] ) : '-';
+		$msg = str_replace(
+			array( '{name}', '{sku}', '{price}', '{url}' ),
+			array(
+				isset( $item['name'] ) ? (string) $item['name'] : '',
+				$sku,
+				isset( $item['price_text'] ) ? (string) $item['price_text'] : '',
+				isset( $item['url'] ) ? (string) $item['url'] : '',
+			),
+			$template
+		);
+
+		return 'https://wa.me/' . $digits . '?text=' . rawurlencode( $msg );
+	}
+
+	/**
 	 * Generate a new catalog PDF and save both dated file and latest.pdf.
 	 *
 	 * @param array|null $override_settings Optional settings override (used for testing).
@@ -107,7 +153,25 @@ class RW2P_Generator {
 		}
 
 		$instance = new self();
-		return $instance->run( $override_settings, $trigger );
+		return $instance->run( $override_settings, $trigger, false );
+	}
+
+	/**
+	 * Generate a lightweight first-page sample PDF in memory without touching saved files.
+	 *
+	 * @param array|null $override_settings Optional settings override.
+	 * @return array|WP_Error Array containing pdf_binary on success, WP_Error on failure.
+	 */
+	public static function preview( $override_settings = null ) {
+		if ( ! rw2p_is_woocommerce_active() ) {
+			return new WP_Error(
+				'rw2p_wc_missing',
+				__( 'WooCommerce must be active before previewing a product catalog.', 'royal-woo2pdf' )
+			);
+		}
+
+		$instance = new self();
+		return $instance->run( $override_settings, 'preview', true );
 	}
 
 	/**
@@ -115,9 +179,10 @@ class RW2P_Generator {
 	 *
 	 * @param array|null $override_settings Optional settings override.
 	 * @param string     $trigger           Trigger label.
+	 * @param bool       $is_preview        When true, builds a sample PDF without saving files.
 	 * @return array|WP_Error
 	 */
-	private function run( $override_settings = null, $trigger = 'manual' ) {
+	private function run( $override_settings = null, $trigger = 'manual', $is_preview = false ) {
 		$start_time = microtime( true );
 
 		$autoload = RW2P_PLUGIN_DIR . 'vendor/autoload.php';
@@ -161,18 +226,25 @@ class RW2P_Generator {
 
 			$mpdf          = $this->create_mpdf_instance();
 			$palette       = $this->build_palette();
+			$use_bn        = ! empty( $this->settings['use_bangla_numerals'] );
 			$generated_at  = current_time( 'Y-m-d H:i:s' );
 			$display_date  = date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $generated_at ) );
+			if ( $use_bn ) {
+				$display_date = self::to_bangla_numerals( $display_date );
+			}
 			$logo_path     = $this->resolve_image_path( absint( $this->settings['logo_id'] ), 'medium' );
 			$header_logo   = $this->resolve_image_path( absint( $this->settings['logo_id'] ), 'thumbnail' );
 			$layout        = ( 'list' === $this->settings['layout'] ) ? 'list' : 'grid';
 			$columns       = in_array( absint( $this->settings['grid_columns'] ), array( 2, 3, 4 ), true ) ? absint( $this->settings['grid_columns'] ) : 3;
 			$template_slug = $this->settings['catalog_template'];
+			$cover_design  = RW2P_Settings::resolve_cover_design( $this->settings['cover_design'] ?? 'auto', $template_slug );
+			$preview_limit = ( 'list' === $layout ) ? 10 : ( $columns * 2 );
 
 			$common_ctx = array(
 				'settings'      => $this->settings,
 				'palette'       => $palette,
 				'template_slug' => $template_slug,
+				'cover_design'  => $cover_design,
 				'logo_path'     => $logo_path,
 				'header_logo'   => $header_logo ? $header_logo : $logo_path,
 				'display_date'  => $display_date,
@@ -188,19 +260,30 @@ class RW2P_Generator {
 			$header_html = $this->render_template( 'pdf-header.php', $common_ctx );
 			$footer_html = $this->render_template( 'pdf-footer.php', $common_ctx );
 
-			// Footer appears on every page (including cover).
-			$mpdf->SetHTMLFooter( $footer_html );
-
-			// Cover page (no running header on cover).
+			// Cover page (full-bleed A4 with zero margins and no running header/footer).
 			if ( ! empty( $this->settings['show_cover_page'] ) ) {
+				$dim = RW2P_Cover::get_dimensions( ( 'landscape' === $this->settings['paper'] ) ? 'landscape' : 'portrait' );
 				$mpdf->SetHTMLHeader( '' );
-				$cover_html = $this->render_template( 'pdf-cover.php', $common_ctx );
-				$mpdf->WriteHTML( $cover_html, \Mpdf\HTMLParserMode::HTML_BODY );
+				$mpdf->SetHTMLFooter( '' );
+				$mpdf->AddPage( '', '', '', '', '', 0, 0, 0, 0, 0, 0 );
 
+				$svg_markup = RW2P_Cover::build_svg( $cover_design, $palette, $dim['is_landscape'] ? 'landscape' : 'portrait' );
+				$svg_path   = RW2P_Storage::get_temp_dir() . 'cover-' . wp_generate_password( 10, false ) . '.svg';
+				if ( false !== file_put_contents( $svg_path, $svg_markup ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+					$this->temp_files[] = $svg_path;
+					$mpdf->Image( $svg_path, 0, 0, $dim['w'], $dim['h'], 'svg', '', true, false );
+				}
+
+				$cover_html = $this->render_template( 'pdf-cover.php', $common_ctx );
+				$mpdf->WriteFixedPosHTML( $cover_html, 0, 0, $dim['w'], $dim['h'], 'visible' );
+
+				// mPDF applies SetHTMLHeader on the NEXT page and SetHTMLFooter on the CURRENT page.
 				$mpdf->SetHTMLHeader( $header_html );
 				$mpdf->AddPage( '', '', '', '', '', 10, 10, 24, 18, 6, 6 );
+				$mpdf->SetHTMLFooter( $footer_html );
 			} else {
 				$mpdf->SetHTMLHeader( $header_html );
+				$mpdf->SetHTMLFooter( $footer_html );
 			}
 
 			// Render products grouped by category in chunks.
@@ -219,7 +302,7 @@ class RW2P_Generator {
 				$batch_index        = 0;
 
 				do {
-					$query_args = $this->build_category_query_args( $term->term_id, $this->settings, $page );
+					$query_args = $this->build_category_query_args( $term->term_id, $this->settings, $page, $is_preview );
 					$query      = new WP_Query( $query_args );
 					$ids        = $query->posts;
 					$max_pages  = (int) $query->max_num_pages;
@@ -254,13 +337,16 @@ class RW2P_Generator {
 							$pending_items[] = $item;
 							$cat_items_rendered++;
 							$total_items++;
+							if ( $is_preview && $total_items >= $preview_limit ) {
+								break;
+							}
 						}
 
 						// Flush HTML in small batches to keep mPDF memory usage low.
 						$flush_threshold = ( 'list' === $layout ) ? 20 : ( $columns * 4 );
 						if ( count( $pending_items ) >= $flush_threshold ) {
 							if ( ! $heading_written ) {
-								if ( ! $first_category && $cat_break ) {
+								if ( ! $first_category && $cat_break && ! $is_preview ) {
 									$mpdf->AddPage();
 								}
 								$mpdf->WriteHTML( $this->render_category_heading( $term, $palette, $template_slug ), \Mpdf\HTMLParserMode::HTML_BODY );
@@ -280,6 +366,14 @@ class RW2P_Generator {
 							$pending_items = array();
 							$batch_index++;
 						}
+
+						if ( $is_preview && $total_items >= $preview_limit ) {
+							break;
+						}
+					}
+
+					if ( $is_preview && $total_items >= $preview_limit ) {
+						break;
 					}
 
 					// Free memory between chunks.
@@ -290,7 +384,7 @@ class RW2P_Generator {
 				// Flush remaining items for this category.
 				if ( ! empty( $pending_items ) ) {
 					if ( ! $heading_written ) {
-						if ( ! $first_category && $cat_break ) {
+						if ( ! $first_category && $cat_break && ! $is_preview ) {
 							$mpdf->AddPage();
 						}
 						$mpdf->WriteHTML( $this->render_category_heading( $term, $palette, $template_slug ), \Mpdf\HTMLParserMode::HTML_BODY );
@@ -307,6 +401,10 @@ class RW2P_Generator {
 					);
 					$mpdf->WriteHTML( $this->render_template( $tpl_file, $batch_ctx ), \Mpdf\HTMLParserMode::HTML_BODY );
 				}
+
+				if ( $is_preview && $total_items >= $preview_limit ) {
+					break;
+				}
 			}
 
 			if ( 0 === $total_items ) {
@@ -317,6 +415,17 @@ class RW2P_Generator {
 			}
 
 			$page_count = (int) $mpdf->page;
+
+			if ( $is_preview ) {
+				$pdf_binary = $mpdf->Output( '', \Mpdf\Output\Destination::STRING_RETURN );
+				return array(
+					'pdf_binary'    => $pdf_binary,
+					'product_count' => $total_products,
+					'item_count'    => $total_items,
+					'page_count'    => $page_count,
+					'elapsed'       => round( microtime( true ) - $start_time, 2 ),
+				);
+			}
 
 			// Write PDF to a temp file first so latest.pdf is never half-written.
 			$temp_pdf_path = RW2P_Storage::get_temp_dir() . 'build-' . wp_generate_password( 12, false ) . '.pdf';
@@ -423,12 +532,12 @@ class RW2P_Generator {
 			array(
 				'mode'              => 'utf-8',
 				'format'            => $format,
-				'margin_left'       => 10,
-				'margin_right'      => 10,
-				'margin_top'        => $has_cover ? 12 : 24,
-				'margin_bottom'     => 18,
-				'margin_header'     => 6,
-				'margin_footer'     => 6,
+				'margin_left'       => $has_cover ? 0 : 10,
+				'margin_right'      => $has_cover ? 0 : 10,
+				'margin_top'        => $has_cover ? 0 : 24,
+				'margin_bottom'     => $has_cover ? 0 : 18,
+				'margin_header'     => $has_cover ? 0 : 6,
+				'margin_footer'     => $has_cover ? 0 : 6,
 				'fontDir'           => $font_dirs,
 				'fontdata'          => $font_data,
 				'default_font'      => 'hindsiliguri',
@@ -451,6 +560,10 @@ class RW2P_Generator {
 		$mpdf->SetCreator( 'Royal Woo2PDF' );
 		$mpdf->SetDisplayMode( 'fullpage' );
 
+		if ( ! empty( $this->settings['use_bangla_numerals'] ) ) {
+			$mpdf->defaultPageNumStyle = 'bengali';
+		}
+
 		// Adjust top margin after cover page so running header fits cleanly.
 		if ( $has_cover ) {
 			$mpdf->defHeaderByName( 'blank', array() );
@@ -470,10 +583,13 @@ class RW2P_Generator {
 
 		return array(
 			'primary'       => $primary,
+			'primary_dark'  => RW2P_Settings::shade_hex( $primary, 0.28 ),
+			'primary_deep'  => RW2P_Settings::shade_hex( $primary, 0.48 ),
 			'primary_soft'  => RW2P_Settings::tint_hex( $primary, 0.90 ),
 			'primary_pale'  => RW2P_Settings::tint_hex( $primary, 0.95 ),
 			'primary_mid'   => RW2P_Settings::tint_hex( $primary, 0.72 ),
 			'accent'        => $accent,
+			'accent_light'  => RW2P_Settings::tint_hex( $accent, 0.24 ),
 			'accent_soft'   => RW2P_Settings::tint_hex( $accent, 0.88 ),
 			'text'          => '#1e293b',
 			'muted'         => '#64748b',
@@ -610,16 +726,17 @@ class RW2P_Generator {
 	/**
 	 * Build WP_Query arguments for a single category chunk.
 	 *
-	 * @param int   $term_id  Category term ID.
-	 * @param array $settings Settings array.
-	 * @param int   $page     1-indexed page number.
+	 * @param int   $term_id    Category term ID.
+	 * @param array $settings   Settings array.
+	 * @param int   $page       1-indexed page number.
+	 * @param bool  $is_preview When true, fetches only a small batch for fast preview.
 	 * @return array
 	 */
-	private function build_category_query_args( $term_id, $settings, $page ) {
+	private function build_category_query_args( $term_id, $settings, $page, $is_preview = false ) {
 		$args = array(
 			'post_type'      => 'product',
 			'post_status'    => 'publish',
-			'posts_per_page' => self::CHUNK_SIZE,
+			'posts_per_page' => $is_preview ? min( self::CHUNK_SIZE, 20 ) : self::CHUNK_SIZE,
 			'paged'          => $page,
 			'fields'         => 'ids',
 			'tax_query'      => $this->build_base_tax_query( $settings, array( $term_id ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
@@ -720,7 +837,8 @@ class RW2P_Generator {
 					$image_id,
 					$short_desc,
 					$term->name,
-					$variation->get_permalink() ? $variation->get_permalink() : $parent_url
+					$variation->get_permalink() ? $variation->get_permalink() : $parent_url,
+					$product
 				);
 			}
 
@@ -736,7 +854,8 @@ class RW2P_Generator {
 			$product->get_image_id(),
 			$product->get_short_description(),
 			$term->name,
-			$parent_url
+			$parent_url,
+			$product
 		);
 
 		return $items;
@@ -745,17 +864,27 @@ class RW2P_Generator {
 	/**
 	 * Format a single product or variation into a normalized template array.
 	 *
-	 * @param WC_Product $product    Product or variation object.
-	 * @param string     $name       Display name.
-	 * @param string     $sku        SKU string.
-	 * @param int        $image_id   Attachment ID.
-	 * @param string     $short_desc Raw short description.
-	 * @param string     $cat_name   Category name.
-	 * @param string     $url        Product permalink.
+	 * @param WC_Product      $product        Product or variation object.
+	 * @param string          $name           Display name.
+	 * @param string          $sku            SKU string.
+	 * @param int             $image_id       Attachment ID.
+	 * @param string          $short_desc     Raw short description.
+	 * @param string          $cat_name       Category name.
+	 * @param string          $url            Product permalink.
+	 * @param WC_Product|null $parent_product Parent product (for featured/new checks on variations).
 	 * @return array
 	 */
-	private function format_item_data( $product, $name, $sku, $image_id, $short_desc, $cat_name, $url ) {
+	private function format_item_data( $product, $name, $sku, $image_id, $short_desc, $cat_name, $url, $parent_product = null ) {
 		$price_info = $this->build_price_info( $product );
+		$meta_prod  = $parent_product ? $parent_product : $product;
+		$use_bn     = ! empty( $this->settings['use_bangla_numerals'] );
+
+		if ( $use_bn && empty( $price_info['call_price'] ) ) {
+			$price_info['price_text'] = self::to_bangla_numerals( $price_info['price_text'] );
+			if ( '' !== $price_info['regular_text'] ) {
+				$price_info['regular_text'] = self::to_bangla_numerals( $price_info['regular_text'] );
+			}
+		}
 
 		$clean_desc = wp_strip_all_tags( strip_shortcodes( (string) $short_desc ) );
 		$clean_desc = preg_replace( '/\s+/u', ' ', trim( $clean_desc ) );
@@ -763,9 +892,37 @@ class RW2P_Generator {
 			$clean_desc = mb_substr( $clean_desc, 0, 107, 'UTF-8' ) . '...';
 		}
 
+		$image_size = ! empty( $this->settings['image_size'] ) ? $this->settings['image_size'] : 'medium';
 		$image_path = '';
 		if ( ! empty( $this->settings['show_image'] ) && $image_id ) {
-			$image_path = $this->resolve_image_path( absint( $image_id ), 'medium' );
+			$image_path = $this->resolve_image_path( absint( $image_id ), $image_size );
+		}
+
+		$is_new = false;
+		if ( ! empty( $this->settings['show_new_badge'] ) ) {
+			$days       = max( 1, min( 365, absint( isset( $this->settings['new_badge_days'] ) ? $this->settings['new_badge_days'] : 30 ) ) );
+			$created_dt = $meta_prod->get_date_created();
+			if ( $created_dt ) {
+				$cutoff = time() - ( $days * DAY_IN_SECONDS );
+				$is_new = ( $created_dt->getTimestamp() >= $cutoff );
+			}
+		}
+
+		$is_featured = ! empty( $this->settings['show_featured_badge'] ) && $meta_prod->is_featured();
+
+		$whatsapp_url = '';
+		if ( ! empty( $this->settings['show_whatsapp_order_link'] ) && ! empty( $this->settings['whatsapp'] ) ) {
+			$wa_tpl       = isset( $this->settings['whatsapp_order_text'] ) ? (string) $this->settings['whatsapp_order_text'] : '';
+			$whatsapp_url = self::build_whatsapp_order_url(
+				array(
+					'name'       => $name,
+					'sku'        => $sku,
+					'price_text' => $price_info['price_text'],
+					'url'        => $url,
+				),
+				$this->settings['whatsapp'],
+				$wa_tpl
+			);
 		}
 
 		return array(
@@ -775,7 +932,10 @@ class RW2P_Generator {
 			'short_desc'   => $clean_desc,
 			'category'     => $cat_name,
 			'url'          => $url,
+			'whatsapp_url' => $whatsapp_url,
 			'in_stock'     => $product->is_in_stock(),
+			'is_new'       => $is_new,
+			'is_featured'  => $is_featured,
 			'price_text'   => $price_info['price_text'],
 			'regular_text' => $price_info['regular_text'],
 			'is_on_sale'   => $price_info['is_on_sale'],
@@ -938,11 +1098,13 @@ class RW2P_Generator {
 		}
 
 		$chosen_path = $full_file;
-		$inter       = image_get_intermediate_size( $attachment_id, $size );
-		if ( is_array( $inter ) && ! empty( $inter['file'] ) ) {
-			$candidate = trailingslashit( dirname( $full_file ) ) . $inter['file'];
-			if ( is_file( $candidate ) && is_readable( $candidate ) ) {
-				$chosen_path = $candidate;
+		if ( 'full' !== $size ) {
+			$inter = image_get_intermediate_size( $attachment_id, $size );
+			if ( is_array( $inter ) && ! empty( $inter['file'] ) ) {
+				$candidate = trailingslashit( dirname( $full_file ) ) . $inter['file'];
+				if ( is_file( $candidate ) && is_readable( $candidate ) ) {
+					$chosen_path = $candidate;
+				}
 			}
 		}
 
@@ -1065,21 +1227,28 @@ class RW2P_Generator {
 			_n( '%d product', '%d products', (int) $term->count, 'royal-woo2pdf' ),
 			(int) $term->count
 		);
+		if ( ! empty( $this->settings['use_bangla_numerals'] ) ) {
+			$count = self::to_bangla_numerals( $count );
+		}
 		$count_html = '<span class="rw2p-cat-count">' . esc_html( $count ) . '</span>';
+		$bookmark   = '';
+		if ( ! empty( $this->settings['enable_pdf_bookmarks'] ) ) {
+			$bookmark = '<bookmark content="' . esc_attr( wp_strip_all_tags( $term->name ) ) . '" level="0" />';
+		}
 
 		switch ( $template_slug ) {
 			case 'modern':
-				return '<div class="rw2p-cat-heading rw2p-cat-modern"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . ';">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-modern"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . ';">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
 
 			case 'minimal':
-				return '<div class="rw2p-cat-heading rw2p-cat-minimal"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . '; padding-left:0;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['muted'] ) . '; padding-right:0;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-minimal"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . '; padding-left:0;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['muted'] ) . '; padding-right:0;">' . $count_html . '</td></tr></table></div>';
 
 			case 'bold':
-				return '<div class="rw2p-cat-heading rw2p-cat-bold"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-bold"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
 
 			case 'classic':
 			default:
-				return '<div class="rw2p-cat-heading rw2p-cat-classic"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:#ffffff;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-classic"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:#ffffff;">' . $count_html . '</td></tr></table></div>';
 		}
 	}
 
@@ -1227,7 +1396,7 @@ class RW2P_Generator {
 		}
 		.rw2p-grid-cell {
 			vertical-align: top;
-			padding: 4px;
+			padding: 5.5px;
 		}
 		.rw2p-card {
 			width: 100%;
@@ -1257,7 +1426,7 @@ class RW2P_Generator {
 			vertical-align: middle;
 			height: {$img_height};
 			background-color: #ffffff;
-			padding: 6px;
+			padding: 9px 8px;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.rw2p-card-img {
@@ -1281,71 +1450,125 @@ class RW2P_Generator {
 			padding: 10px 2px;
 		}
 		.rw2p-card-body {
-			padding: 6px 7px 5px 7px;
+			padding: 9px 10px 8px 10px;
 			vertical-align: top;
 		}
+		.rw2p-badge-tbl {
+			border-collapse: collapse;
+			border-spacing: 0;
+		}
+		.rw2p-badge-gap {
+			width: 4px;
+			font-size: 1pt;
+		}
+		.rw2p-card-spacer-sm {
+			height: 6px;
+			line-height: 6px;
+			font-size: 1pt;
+		}
+		.rw2p-card-spacer-xs {
+			height: 4px;
+			line-height: 4px;
+			font-size: 1pt;
+		}
 		.rw2p-badge-row {
-			margin-bottom: 3px;
+			margin-bottom: 5px;
 			font-size: 6.8pt;
 		}
 		.rw2p-badge-discount {
 			background-color: {$a};
 			color: #ffffff;
 			font-weight: bold;
-			font-size: 6.8pt;
-			padding: 1px 4px;
+			font-size: 6.5pt;
+			padding: 2px 5px;
+			line-height: 1.2;
 		}
 		.rw2p-badge-out {
 			background-color: {$dngs};
 			color: {$dng};
 			border: 1px solid #fecaca;
 			font-weight: bold;
-			font-size: 6.6pt;
-			padding: 1px 4px;
+			font-size: 6.3pt;
+			padding: 2px 5px;
+			line-height: 1.2;
 		}
 		.rw2p-badge-in {
 			background-color: {$oks};
 			color: {$ok};
-			font-size: 6.6pt;
-			padding: 1px 4px;
+			font-weight: bold;
+			font-size: 6.3pt;
+			padding: 2px 5px;
+			line-height: 1.2;
+		}
+		.rw2p-badge-new {
+			background-color: #dbeafe;
+			color: #1d4ed8;
+			font-weight: bold;
+			font-size: 6.3pt;
+			padding: 2px 5px;
+			line-height: 1.2;
+		}
+		.rw2p-badge-featured {
+			background-color: #fef3c7;
+			color: #92400e;
+			font-weight: bold;
+			font-size: 6.3pt;
+			padding: 2px 5px;
+			line-height: 1.2;
+		}
+		.rw2p-wa-wrap {
+			margin-top: 4px;
+		}
+		.rw2p-wa-link {
+			color: #15803d;
+			font-size: 7pt;
+			font-weight: bold;
+			text-decoration: underline;
+		}
+		.rw2p-wa-link-sm {
+			color: #15803d;
+			font-size: 6.8pt;
+			font-weight: bold;
+			text-decoration: underline;
 		}
 		.rw2p-prod-cat {
 			font-size: 6.8pt;
 			color: {$muted};
-			margin-bottom: 2px;
+			margin-bottom: 3px;
 		}
 		.rw2p-prod-name {
 			font-size: 8.6pt;
 			font-weight: bold;
 			color: {$text};
-			line-height: 1.3;
-			margin-bottom: 2px;
+			line-height: 1.38;
+			margin-bottom: 4px;
 		}
 		.rw2p-prod-sku {
-			font-size: 7pt;
+			font-size: 6.9pt;
 			color: {$muted};
-			margin-bottom: 2px;
+			margin-top: 2px;
+			margin-bottom: 3px;
 		}
 		.rw2p-prod-desc {
 			font-size: 7.2pt;
 			color: #475569;
-			line-height: 1.3;
+			line-height: 1.44;
 			margin-bottom: 4px;
 		}
 		.rw2p-price-box {
-			padding: 5px 7px 6px 7px;
+			padding: 7px 10px 8px 10px;
 			border-top: 1px solid #f1f5f9;
 			vertical-align: middle;
 		}
 		.rw2p-tpl-modern .rw2p-price-box {
 			background-color: #ffffff;
 			border-top: 1px solid {$pmid};
-			padding: 5px 7px 6px 7px;
+			padding: 7px 10px 8px 10px;
 		}
 		.rw2p-tpl-bold .rw2p-price-box {
 			background-color: {$psoft};
 			border-top: 1px solid {$pmid};
-			padding: 5px 7px 6px 7px;
+			padding: 7px 10px 8px 10px;
 		}
 		.rw2p-price-sale {
 			font-size: 9.6pt;

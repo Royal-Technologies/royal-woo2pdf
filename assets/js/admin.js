@@ -378,11 +378,6 @@
 				});
 		});
 
-		// Initialize WordPress color pickers.
-		if ($.fn.wpColorPicker) {
-			$('.rw2p-color-picker').wpColorPicker();
-		}
-
 		// Quick color palette presets.
 		$(document).on('click', '.rw2p-preset-chip', function () {
 			var primary = $(this).data('primary');
@@ -405,7 +400,195 @@
 		$(document).on('change', '.rw2p-tpl-option input[type="radio"]', function () {
 			$('.rw2p-tpl-option').removeClass('is-selected');
 			$(this).closest('.rw2p-tpl-option').addClass('is-selected');
+			updateCoverMiniPreview();
 		});
+
+		// Hex color helpers for live cover page mini-preview.
+		function hexToRgb(hex) {
+			var clean = String(hex || '').replace('#', '').trim();
+			if (clean.length === 3) {
+				clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+			}
+			if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+				return [20, 83, 45];
+			}
+			return [
+				parseInt(clean.slice(0, 2), 16),
+				parseInt(clean.slice(2, 4), 16),
+				parseInt(clean.slice(4, 6), 16)
+			];
+		}
+
+		function rgbToHex(r, g, b) {
+			function c(n) {
+				var v = Math.max(0, Math.min(255, Math.round(n))).toString(16);
+				return v.length === 1 ? '0' + v : v;
+			}
+			return '#' + c(r) + c(g) + c(b);
+		}
+
+		function shadeHex(hex, ratio) {
+			var rgb = hexToRgb(hex);
+			return rgbToHex(rgb[0] * (1 - ratio), rgb[1] * (1 - ratio), rgb[2] * (1 - ratio));
+		}
+
+		function tintHex(hex, ratio) {
+			var rgb = hexToRgb(hex);
+			return rgbToHex(
+				rgb[0] + (255 - rgb[0]) * ratio,
+				rgb[1] + (255 - rgb[1]) * ratio,
+				rgb[2] + (255 - rgb[2]) * ratio
+			);
+		}
+
+		function resolveCoverDesign(selected, tpl) {
+			if (selected && selected !== 'auto') {
+				return selected;
+			}
+			var map = {
+				classic: 'executive_gradient',
+				modern: 'wave_modern',
+				minimal: 'luxury_frame',
+				bold: 'geometric_dark'
+			};
+			return map[tpl] || 'executive_gradient';
+		}
+
+		function buildCoverPreviewSvg(design, p, a, isLandscape) {
+			var w = isLandscape ? 297 : 210;
+			var h = isLandscape ? 210 : 297;
+			var pDark = shadeHex(p, 0.28);
+			var pDeep = shadeHex(p, 0.48);
+			var pMid = tintHex(p, 0.68);
+			var pSoft = tintHex(p, 0.90);
+			var pPale = tintHex(p, 0.95);
+			var body = '';
+
+			if (design === 'diagonal_split') {
+				var yL = isLandscape ? 114 : 154;
+				var yR = isLandscape ? 70 : 108;
+				body = '<rect width="' + w + '" height="' + h + '" fill="#fff"/>' +
+					'<polygon points="0,0 ' + w + ',0 ' + w + ',' + (yR + 14) + ' 0,' + (yL + 14) + '" fill="' + pSoft + '"/>' +
+					'<polygon points="0,0 ' + w + ',0 ' + w + ',' + (yR + 7) + ' 0,' + (yL + 7) + '" fill="' + a + '"/>' +
+					'<polygon points="0,0 ' + w + ',0 ' + w + ',' + yR + ' 0,' + yL + '" fill="' + pDark + '"/>' +
+					'<rect x="20" y="34" width="38" height="24" rx="4" fill="#fff"/>' +
+					'<rect x="20" y="72" width="110" height="14" rx="3" fill="#fff"/>' +
+					'<rect x="20" y="' + (yL + 28) + '" width="52" height="10" rx="2" fill="' + a + '"/>' +
+					'<rect x="20" y="' + (yL + 46) + '" width="128" height="16" rx="3" fill="#0f172a"/>' +
+					'<rect x="0" y="' + (h - 5) + '" width="' + w + '" height="5" fill="' + p + '"/>';
+			} else if (design === 'geometric_dark') {
+				body = '<rect width="' + w + '" height="' + h + '" fill="#0f172a"/>' +
+					'<polygon points="' + (isLandscape ? 180 : 106) + ',0 ' + w + ',0 ' + w + ',' + (isLandscape ? 118 : 150) + '" fill="' + p + '" fill-opacity="0.72"/>' +
+					'<polygon points="' + (w - 58) + ',0 ' + (w - 24) + ',0 ' + w + ',56 ' + w + ',80" fill="' + a + '" fill-opacity="0.48"/>' +
+					'<rect x="0" y="0" width="7" height="' + h + '" fill="' + p + '"/>' +
+					'<rect x="0" y="0" width="7" height="72" fill="' + a + '"/>' +
+					'<rect x="22" y="42" width="36" height="22" rx="4" fill="#fff"/>' +
+					'<rect x="22" y="96" width="120" height="15" rx="3" fill="#fff"/>' +
+					'<rect x="22" y="122" width="44" height="5" fill="' + a + '"/>' +
+					'<rect x="22" y="138" width="96" height="12" rx="2" fill="#e2e8f0"/>' +
+					'<rect x="22" y="' + (h - 42) + '" width="' + (w - 44) + '" height="24" fill="#1e293b"/>' +
+					'<rect x="22" y="' + (h - 42) + '" width="' + (w - 44) + '" height="3" fill="' + a + '"/>';
+			} else if (design === 'sidebar_editorial') {
+				var sw = isLandscape ? 68 : 54;
+				body = '<rect width="' + w + '" height="' + h + '" fill="' + pPale + '"/>' +
+					'<rect x="0" y="0" width="' + sw + '" height="' + h + '" fill="' + pDark + '"/>' +
+					'<rect x="' + sw + '" y="0" width="4" height="' + h + '" fill="' + a + '"/>' +
+					'<rect x="12" y="24" width="' + (sw - 24) + '" height="22" rx="4" fill="#fff"/>' +
+					'<rect x="' + (sw + 18) + '" y="68" width="92" height="14" rx="3" fill="' + p + '"/>' +
+					'<rect x="' + (sw + 18) + '" y="94" width="36" height="4" fill="' + a + '"/>' +
+					'<rect x="' + (sw + 18) + '" y="110" width="110" height="14" rx="3" fill="#0f172a"/>' +
+					'<rect x="' + (sw + 18) + '" y="' + (h - 36) + '" width="106" height="2" fill="' + p + '"/>';
+			} else if (design === 'wave_modern') {
+				var th = isLandscape ? 78 : 112;
+				var by = h - (isLandscape ? 42 : 52);
+				body = '<rect width="' + w + '" height="' + h + '" fill="' + pPale + '"/>' +
+					'<path d="M0,0 L' + w + ',0 L' + w + ',' + (th - 6) + ' C' + (w * 0.66) + ',' + (th + 30) + ' ' + (w * 0.28) + ',' + (th - 18) + ' 0,' + (th + 10) + ' Z" fill="' + pMid + '" fill-opacity="0.5"/>' +
+					'<path d="M0,0 L' + w + ',0 L' + w + ',' + (th - 12) + ' C' + (w * 0.67) + ',' + (th + 24) + ' ' + (w * 0.29) + ',' + (th - 24) + ' 0,' + (th + 3) + ' Z" fill="' + a + '"/>' +
+					'<path d="M0,0 L' + w + ',0 L' + w + ',' + (th - 16) + ' C' + (w * 0.68) + ',' + (th + 18) + ' ' + (w * 0.30) + ',' + (th - 30) + ' 0,' + (th - 2) + ' Z" fill="' + pDark + '"/>' +
+					'<rect x="' + (w / 2 - 20) + '" y="22" width="40" height="20" rx="4" fill="#fff"/>' +
+					'<rect x="' + (w / 2 - 54) + '" y="52" width="108" height="12" rx="3" fill="#fff"/>' +
+					'<rect x="' + (w / 2 - 28) + '" y="' + (th + 34) + '" width="56" height="9" rx="4" fill="' + a + '"/>' +
+					'<rect x="' + (w / 2 - 64) + '" y="' + (th + 52) + '" width="128" height="14" rx="3" fill="' + pDeep + '"/>' +
+					'<path d="M0,' + by + ' C' + (w * 0.36) + ',' + (by - 18) + ' ' + (w * 0.72) + ',' + (by + 16) + ' ' + w + ',' + (by - 8) + ' L' + w + ',' + h + ' L0,' + h + ' Z" fill="' + p + '"/>';
+			} else if (design === 'luxury_frame') {
+				body = '<rect width="' + w + '" height="' + h + '" fill="#fcfbf7"/>' +
+					'<rect x="11" y="11" width="' + (w - 22) + '" height="' + (h - 22) + '" fill="none" stroke="' + p + '" stroke-width="2"/>' +
+					'<rect x="16" y="16" width="' + (w - 32) + '" height="' + (h - 32) + '" fill="none" stroke="' + a + '" stroke-width="1"/>' +
+					'<rect x="' + (w / 2 - 18) + '" y="52" width="36" height="20" rx="3" fill="' + pSoft + '"/>' +
+					'<rect x="' + (w / 2 - 56) + '" y="94" width="112" height="13" rx="2" fill="' + p + '"/>' +
+					'<rect x="' + (w / 2 - 28) + '" y="122" width="56" height="2" fill="' + a + '"/>' +
+					'<rect x="' + (w / 2 - 64) + '" y="138" width="128" height="12" rx="2" fill="#0f172a"/>' +
+					'<rect x="' + (w / 2 - 34) + '" y="' + (h - 46) + '" width="68" height="2" fill="' + p + '"/>';
+			} else if (design === 'spotlight_bold') {
+				var py = h - (isLandscape ? 38 : 48);
+				body = '<rect width="' + w + '" height="' + h + '" fill="' + pDark + '"/>' +
+					'<circle cx="' + (w / 2) + '" cy="' + (isLandscape ? 82 : 116) + '" r="' + (isLandscape ? 98 : 110) + '" fill="#fff" fill-opacity="0.07"/>' +
+					'<circle cx="' + (w / 2) + '" cy="' + (isLandscape ? 82 : 116) + '" r="' + (isLandscape ? 62 : 70) + '" fill="#fff" fill-opacity="0.07"/>' +
+					'<polygon points="0,0 44,0 0,44" fill="' + a + '"/>' +
+					'<rect x="' + (w / 2 - 22) + '" y="48" width="44" height="24" rx="4" fill="#fff"/>' +
+					'<rect x="' + (w / 2 - 60) + '" y="86" width="120" height="16" rx="3" fill="#fff"/>' +
+					'<rect x="' + (w / 2 - 38) + '" y="112" width="76" height="10" rx="5" fill="' + a + '"/>' +
+					'<rect x="' + (w / 2 - 56) + '" y="138" width="112" height="12" rx="3" fill="#f8fafc"/>' +
+					'<rect x="0" y="' + py + '" width="' + w + '" height="' + (h - py) + '" fill="#fff"/>' +
+					'<rect x="0" y="' + (py - 4) + '" width="' + w + '" height="4" fill="' + a + '"/>';
+			} else {
+				// executive_gradient
+				body = '<rect width="' + w + '" height="' + h + '" fill="' + pDeep + '"/>' +
+					'<circle cx="' + (w + 6) + '" cy="36" r="96" fill="' + p + '" fill-opacity="0.7"/>' +
+					'<circle cx="-8" cy="' + (h - 28) + '" r="70" fill="' + a + '" fill-opacity="0.22"/>' +
+					'<rect x="9" y="9" width="' + (w - 18) + '" height="' + (h - 23) + '" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>' +
+					'<rect x="0" y="0" width="5" height="' + (h - 6) + '" fill="' + a + '"/>' +
+					'<rect x="22" y="42" width="38" height="22" rx="4" fill="#fff"/>' +
+					'<rect x="22" y="88" width="126" height="16" rx="3" fill="#fff"/>' +
+					'<rect x="22" y="116" width="46" height="5" fill="' + a + '"/>' +
+					'<rect x="22" y="132" width="104" height="13" rx="2" fill="#e2e8f0"/>' +
+					'<rect x="22" y="' + (h - 46) + '" width="' + (w - 44) + '" height="24" fill="' + pDark + '"/>' +
+					'<rect x="22" y="' + (h - 46) + '" width="' + (w - 44) + '" height="3" fill="' + a + '"/>' +
+					'<rect x="0" y="' + (h - 6) + '" width="' + w + '" height="6" fill="' + a + '"/>';
+			}
+
+			return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%">' + body + '</svg>';
+		}
+
+		function updateCoverMiniPreview() {
+			var $select = $('#rw2p_cover_design');
+			var $preview = $('#rw2p-cover-preview');
+			if (!$select.length || !$preview.length) {
+				return;
+			}
+			var selected = $select.val() || 'auto';
+			var desc = $select.find('option:selected').data('desc') || '';
+			var tpl = $('.rw2p-tpl-option input[type="radio"]:checked').val() || 'classic';
+			var primary = $('#rw2p_primary_color').val() || '#14532d';
+			var accent = $('#rw2p_accent_color').val() || '#d97706';
+			var isLandscape = $('#rw2p_paper').val() === 'landscape';
+			var enabled = $('input[name="rw2p_settings[show_cover_page]"]').is(':checked');
+			var resolved = resolveCoverDesign(selected, tpl);
+
+			$('#rw2p-cover-design-desc').text(desc);
+			$('#rw2p-cover-design-wrap').toggleClass('is-disabled', !enabled);
+			$preview
+				.toggleClass('is-landscape', isLandscape)
+				.attr('data-resolved', resolved)
+				.html(buildCoverPreviewSvg(resolved, primary, accent, isLandscape));
+		}
+
+		$(document).on('change', '#rw2p_cover_design, #rw2p_paper, input[name="rw2p_settings[show_cover_page]"]', updateCoverMiniPreview);
+		$(document).on('change input', '#rw2p_primary_color, #rw2p_accent_color', updateCoverMiniPreview);
+		$(document).on('click', '.rw2p-preset-chip', function () {
+			setTimeout(updateCoverMiniPreview, 30);
+		});
+		if ($.fn.wpColorPicker) {
+			$('.rw2p-color-picker').wpColorPicker({
+				change: function () {
+					setTimeout(updateCoverMiniPreview, 10);
+				},
+				clear: function () {
+					setTimeout(updateCoverMiniPreview, 10);
+				}
+			});
+		}
+		updateCoverMiniPreview();
 
 		// Category select all / clear all.
 		$('#rw2p-cat-all').on('click', function () {

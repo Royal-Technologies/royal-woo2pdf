@@ -31,7 +31,6 @@ jobs:
           rsync -a --exclude='.git' \
             --exclude='.github' \
             --exclude='.gitignore' \
-            --exclude='AGENTS.md' \
             --exclude='build' \
             --exclude='dist' \
             --exclude='scratch' \

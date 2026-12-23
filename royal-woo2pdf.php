@@ -1,9 +1,10 @@
 <?php
 /**
- * Plugin Name:       Royal Woo2PDF - Product Catalog & Price List for WooCommerce
+ * Plugin Name:       Royal Woo2PDF - PDF Catalog
  * Plugin URI:        https://github.com/Royal-Technologies/royal-woo2pdf
+ * Update URI:        https://github.com/Royal-Technologies/royal-woo2pdf
  * Description:       Generate printable PDF product catalogs and price lists from WooCommerce with full Bengali font support, multiple templates, color presets, permanent latest.pdf link, WP-Cron automation, and a download shortcode.
- * Version:           26.12.23.1
+ * Version:           26.12.23.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -21,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RW2P_VERSION', '26.12.23.1' );
+define( 'RW2P_VERSION', '26.12.23.3' );
 define( 'RW2P_PLUGIN_FILE', __FILE__ );
 define( 'RW2P_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RW2P_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -33,6 +34,7 @@ define( 'RW2P_GITHUB_REPO', 'Royal-Technologies/royal-woo2pdf' );
 // Load core classes.
 require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-settings.php';
 require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-storage.php';
+require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-cover.php';
 require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-generator.php';
 require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-cron.php';
 require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-shortcode.php';

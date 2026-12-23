@@ -35,6 +35,7 @@ class RW2P_Admin {
 
 		// AJAX actions (capability + nonce verified in every handler).
 		add_action( 'wp_ajax_rw2p_generate_catalog', array( __CLASS__, 'ajax_generate' ) );
+		add_action( 'wp_ajax_rw2p_preview_pdf', array( __CLASS__, 'ajax_preview_pdf' ) );
 		add_action( 'wp_ajax_rw2p_save_settings', array( __CLASS__, 'ajax_save_settings' ) );
 		add_action( 'wp_ajax_rw2p_delete_file', array( __CLASS__, 'ajax_delete_file' ) );
 		add_action( 'wp_ajax_rw2p_check_update', array( __CLASS__, 'ajax_check_update' ) );
@@ -461,6 +462,19 @@ class RW2P_Admin {
 						<span class="dashicons dashicons-pdf"></span>
 						<span><?php esc_html_e( 'Generate Catalog', 'royal-woo2pdf' ); ?></span>
 					</button>
+					<?php if ( $wc_active ) : ?>
+						<?php
+						$preview_url = wp_nonce_url(
+							admin_url( 'admin-ajax.php?action=rw2p_preview_pdf' ),
+							'rw2p_admin_nonce',
+							'nonce'
+						);
+						?>
+						<a class="rw2p-btn rw2p-btn-ghost" id="rw2p-preview-btn" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener noreferrer">
+							<span class="dashicons dashicons-visibility"></span>
+							<span><?php esc_html_e( 'Preview First Page', 'royal-woo2pdf' ); ?></span>
+						</a>
+					<?php endif; ?>
 					<a class="rw2p-btn rw2p-btn-ghost rw2p-js-tab-link" data-tab-target="settings" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=settings' ) ); ?>">
 						<span class="dashicons dashicons-admin-appearance"></span>
 						<?php esc_html_e( 'Customize Template & Colors', 'royal-woo2pdf' ); ?>
@@ -647,7 +661,7 @@ class RW2P_Admin {
 					</div>
 					<div class="rw2p-form-group">
 						<label for="rw2p_whatsapp"><?php esc_html_e( 'WhatsApp', 'royal-woo2pdf' ); ?></label>
-						<input type="text" id="rw2p_whatsapp" name="rw2p_settings[whatsapp]" value="<?php echo esc_attr( $settings['whatsapp'] ); ?>" class="regular-text" />
+						<input type="text" id="rw2p_whatsapp" name="rw2p_settings[whatsapp]" value="<?php echo esc_attr( $settings['whatsapp'] ); ?>" class="regular-text" placeholder="8801XXXXXXXXX" />
 					</div>
 					<div class="rw2p-form-group">
 						<label for="rw2p_email"><?php esc_html_e( 'Email', 'royal-woo2pdf' ); ?></label>
@@ -791,6 +805,39 @@ class RW2P_Admin {
 						<input type="checkbox" name="rw2p_settings[show_discount_badge]" value="1" <?php checked( $settings['show_discount_badge'], 1 ); ?> />
 						<span><?php esc_html_e( 'Discount percentage badge', 'royal-woo2pdf' ); ?></span>
 					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_new_badge]" value="1" <?php checked( $settings['show_new_badge'], 1 ); ?> />
+						<span><?php esc_html_e( 'NEW badge on recently added products', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_featured_badge]" value="1" <?php checked( $settings['show_featured_badge'], 1 ); ?> />
+						<span><?php esc_html_e( 'FEATURED badge on featured products', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[enable_product_links]" value="1" <?php checked( $settings['enable_product_links'], 1 ); ?> />
+						<span><?php esc_html_e( 'Clickable product links (image & title link to product page)', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_whatsapp_order_link]" value="1" <?php checked( $settings['show_whatsapp_order_link'], 1 ); ?> />
+						<span><?php esc_html_e( 'Show "Order on WhatsApp" link (requires WhatsApp number above)', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[use_bangla_numerals]" value="1" <?php checked( $settings['use_bangla_numerals'], 1 ); ?> />
+						<span><?php esc_html_e( 'Use Bengali numerals for prices, discounts, counts, dates & page numbers', 'royal-woo2pdf' ); ?></span>
+					</label>
+				</div>
+
+				<div class="rw2p-divider"></div>
+				<div class="rw2p-two-col">
+					<div class="rw2p-form-group">
+						<label for="rw2p_new_badge_days"><?php esc_html_e( 'NEW Badge Window (Days)', 'royal-woo2pdf' ); ?></label>
+						<input type="number" min="1" max="365" id="rw2p_new_badge_days" name="rw2p_settings[new_badge_days]" value="<?php echo esc_attr( absint( $settings['new_badge_days'] ) ); ?>" />
+					</div>
+					<div class="rw2p-form-group">
+						<label for="rw2p_whatsapp_order_text"><?php esc_html_e( 'WhatsApp Order Message Template', 'royal-woo2pdf' ); ?></label>
+						<input type="text" id="rw2p_whatsapp_order_text" name="rw2p_settings[whatsapp_order_text]" value="<?php echo esc_attr( $settings['whatsapp_order_text'] ); ?>" class="regular-text" />
+						<p class="rw2p-muted-small"><?php esc_html_e( 'Placeholders: {name}, {sku}, {price}, {url}. Include country code in WhatsApp number (e.g. 88017...).', 'royal-woo2pdf' ); ?></p>
+					</div>
 				</div>
 			</section>
 
@@ -825,6 +872,45 @@ class RW2P_Admin {
 					</div>
 				</div>
 
+				<div class="rw2p-two-col">
+					<div class="rw2p-form-group">
+						<label for="rw2p_image_size"><?php esc_html_e( 'Product Image Size', 'royal-woo2pdf' ); ?></label>
+						<select id="rw2p_image_size" name="rw2p_settings[image_size]">
+							<option value="medium" <?php selected( $settings['image_size'], 'medium' ); ?>><?php esc_html_e( 'Medium (Balanced - Default)', 'royal-woo2pdf' ); ?></option>
+							<option value="woocommerce_thumbnail" <?php selected( $settings['image_size'], 'woocommerce_thumbnail' ); ?>><?php esc_html_e( 'WooCommerce Thumbnail (Crisp & Compact)', 'royal-woo2pdf' ); ?></option>
+							<option value="thumbnail" <?php selected( $settings['image_size'], 'thumbnail' ); ?>><?php esc_html_e( 'Thumbnail (Smallest PDF / WhatsApp-friendly)', 'royal-woo2pdf' ); ?></option>
+							<option value="full" <?php selected( $settings['image_size'], 'full' ); ?>><?php esc_html_e( 'Full / Original (Largest File Size)', 'royal-woo2pdf' ); ?></option>
+						</select>
+					</div>
+					<?php
+					$cover_designs  = RW2P_Settings::get_cover_designs();
+					$active_cover   = isset( $settings['cover_design'] ) ? $settings['cover_design'] : 'auto';
+					$resolved_cover = RW2P_Settings::resolve_cover_design( $active_cover, $settings['catalog_template'] );
+					$active_desc    = isset( $cover_designs[ $active_cover ]['description'] ) ? $cover_designs[ $active_cover ]['description'] : '';
+					?>
+					<div class="rw2p-form-group rw2p-cover-field <?php echo empty( $settings['show_cover_page'] ) ? 'is-disabled' : ''; ?>" id="rw2p-cover-design-wrap">
+						<label for="rw2p_cover_design"><?php esc_html_e( 'Cover Page Design', 'royal-woo2pdf' ); ?></label>
+						<div class="rw2p-cover-selector-row">
+							<div class="rw2p-cover-select-col">
+								<select id="rw2p_cover_design" name="rw2p_settings[cover_design]">
+									<?php foreach ( $cover_designs as $cover_slug => $cover_info ) : ?>
+										<option value="<?php echo esc_attr( $cover_slug ); ?>" data-desc="<?php echo esc_attr( $cover_info['description'] ); ?>" <?php selected( $active_cover, $cover_slug ); ?>>
+											<?php echo esc_html( $cover_info['label'] ); ?>
+										</option>
+									<?php endforeach; ?>
+								</select>
+								<p class="rw2p-muted-small" id="rw2p-cover-design-desc"><?php echo esc_html( $active_desc ); ?></p>
+							</div>
+							<div
+								id="rw2p-cover-preview"
+								class="rw2p-cover-mini-preview <?php echo 'landscape' === $settings['paper'] ? 'is-landscape' : ''; ?>"
+								data-resolved="<?php echo esc_attr( $resolved_cover ); ?>"
+								aria-hidden="true"
+							></div>
+						</div>
+					</div>
+				</div>
+
 				<div class="rw2p-check-grid">
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_cover_page]" value="1" <?php checked( $settings['show_cover_page'], 1 ); ?> />
@@ -837,6 +923,10 @@ class RW2P_Admin {
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_generated_date]" value="1" <?php checked( $settings['show_generated_date'], 1 ); ?> />
 						<span><?php esc_html_e( 'Show generated date in header/footer', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[enable_pdf_bookmarks]" value="1" <?php checked( $settings['enable_pdf_bookmarks'], 1 ); ?> />
+						<span><?php esc_html_e( 'Add clickable PDF category bookmarks (sidebar outline)', 'royal-woo2pdf' ); ?></span>
 					</label>
 				</div>
 			</section>
@@ -1182,6 +1272,31 @@ class RW2P_Admin {
 				</div>
 				<div class="rw2p-changelog-entry">
 					<div class="rw2p-changelog-ver">
+						<span class="rw2p-badge-perm">v26.12.23.3</span>
+						<span class="rw2p-muted-small">2026-12-23</span>
+					</div>
+					<ul class="rw2p-help-list">
+						<li><?php esc_html_e( 'Upgraded the PDF cover page to full-bleed A4 Portrait and Landscape vector SVG designs with zero margins and clean header/footer suppression on page 1.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Cover Page Design dropdown in Settings (Match Catalog Template, Executive Gradient, Diagonal Split, Dark Geometric, Sidebar Editorial, Modern Wave, Minimal Luxury Frame, Bold Spotlight) with live color-aware mini-preview.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Improved Grid product card spacing with table-based badge rows and roomier padding and line-height so badges, titles, descriptions, and prices never crowd each other.', 'royal-woo2pdf' ); ?></li>
+					</ul>
+				</div>
+				<div class="rw2p-changelog-entry">
+					<div class="rw2p-changelog-ver">
+						<span class="rw2p-badge-perm">v26.12.23.2</span>
+						<span class="rw2p-muted-small">2026-12-23</span>
+					</div>
+					<ul class="rw2p-help-list">
+						<li><?php esc_html_e( 'Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional NEW badge (configurable day window) and FEATURED badge for products.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full) to optimize PDF file size.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Preview First Page button on the Generate tab to stream a quick sample PDF without modifying latest.pdf or archives.', 'royal-woo2pdf' ); ?></li>
+					</ul>
+				</div>
+				<div class="rw2p-changelog-entry">
+					<div class="rw2p-changelog-ver">
 						<span class="rw2p-badge-perm">v26.12.23.1</span>
 						<span class="rw2p-muted-small">2026-12-23</span>
 					</div>
@@ -1304,7 +1419,41 @@ class RW2P_Admin {
 						);
 						?>
 					</p>
+					<p style="margin-top:10px;">
+						<a class="rw2p-btn rw2p-btn-ghost rw2p-js-tab-link" data-tab-target="changelog" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=changelog' ) ); ?>">
+							<span class="dashicons dashicons-backup"></span>
+							<span><?php esc_html_e( 'View Changelog', 'royal-woo2pdf' ); ?></span>
+						</a>
+					</p>
 				</div>
+			</div>
+		</section>
+
+		<?php
+		$plugin_highlights = array(
+			__( 'Bengali Typography (Hind Siliguri)', 'royal-woo2pdf' ),
+			__( '4 Visual Templates & Color Presets', 'royal-woo2pdf' ),
+			__( 'Custom Drag-and-Drop Category Order', 'royal-woo2pdf' ),
+			__( 'PDF Category Bookmarks (Optional)', 'royal-woo2pdf' ),
+			__( 'Clickable Product Links (Optional)', 'royal-woo2pdf' ),
+			__( 'Order on WhatsApp Link (Optional)', 'royal-woo2pdf' ),
+			__( 'NEW & FEATURED Badges (Optional)', 'royal-woo2pdf' ),
+			__( 'Bengali Numerals Mode (Optional)', 'royal-woo2pdf' ),
+			__( 'Preview First Page Button', 'royal-woo2pdf' ),
+			__( 'Image Size Selector (WhatsApp-friendly PDF)', 'royal-woo2pdf' ),
+			__( 'Atomic latest.pdf & Dated Archives', 'royal-woo2pdf' ),
+			__( 'WP-Cron Auto-Generation & Cleanup', 'royal-woo2pdf' ),
+		);
+		?>
+		<section class="rw2p-card">
+			<div class="rw2p-card-head">
+				<h2><span class="dashicons dashicons-star-filled"></span><?php esc_html_e( 'Royal Woo2PDF Highlights', 'royal-woo2pdf' ); ?></h2>
+				<p><?php esc_html_e( 'Core capabilities and optional modern features included in the current release.', 'royal-woo2pdf' ); ?></p>
+			</div>
+			<div class="rw2p-about-products">
+				<?php foreach ( $plugin_highlights as $highlight ) : ?>
+					<span class="rw2p-product-pill"><?php echo esc_html( $highlight ); ?></span>
+				<?php endforeach; ?>
 			</div>
 		</section>
 
@@ -1427,6 +1576,45 @@ class RW2P_Admin {
 	}
 
 	/**
+	 * AJAX handler: stream a lightweight first-page preview PDF inline.
+	 *
+	 * Does not modify latest.pdf, dated archives, or last generation metadata.
+	 *
+	 * @return void
+	 */
+	public static function ajax_preview_pdf() {
+		check_ajax_referer( 'rw2p_admin_nonce', 'nonce' );
+
+		if ( ! current_user_can( rw2p_get_admin_capability() ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'royal-woo2pdf' ), esc_html__( 'Forbidden', 'royal-woo2pdf' ), array( 'response' => 403 ) );
+		}
+
+		$result = RW2P_Generator::preview();
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ), esc_html__( 'Preview Failed', 'royal-woo2pdf' ), array( 'response' => 500 ) );
+		}
+
+		$pdf_binary = isset( $result['pdf_binary'] ) ? $result['pdf_binary'] : '';
+		if ( '' === $pdf_binary || 0 !== strpos( $pdf_binary, '%PDF-' ) ) {
+			wp_die( esc_html__( 'Could not generate a valid preview PDF.', 'royal-woo2pdf' ), esc_html__( 'Preview Failed', 'royal-woo2pdf' ), array( 'response' => 500 ) );
+		}
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: inline; filename="royal-woo2pdf-preview.pdf"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Length: ' . strlen( $pdf_binary ) );
+
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo $pdf_binary;
+		exit;
+	}
+
+	/**
 	 * AJAX handler: save plugin settings without full page reload.
 	 *
 	 * @return void
@@ -1530,6 +1718,7 @@ class RW2P_Admin {
 		}
 
 		$release = RW2P_Updater::get_latest_release( true );
+		delete_site_transient( 'update_plugins' );
 		if ( ! $release ) {
 			wp_send_json_success(
 				array(

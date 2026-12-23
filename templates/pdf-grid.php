@@ -22,8 +22,13 @@ $show_sku   = ! empty( $settings['show_sku'] );
 $show_cat   = ! empty( $settings['show_category_grid'] );
 $show_desc  = ! empty( $settings['show_short_desc_grid'] );
 $show_stock = ! empty( $settings['show_stock_status'] );
-$show_sale  = ! empty( $settings['show_sale_price'] );
-$show_disc  = ! empty( $settings['show_discount_badge'] );
+$show_sale    = ! empty( $settings['show_sale_price'] );
+$show_disc    = ! empty( $settings['show_discount_badge'] );
+$show_new     = ! empty( $settings['show_new_badge'] );
+$show_feat    = ! empty( $settings['show_featured_badge'] );
+$enable_links = ! isset( $settings['enable_product_links'] ) || ! empty( $settings['enable_product_links'] );
+$show_wa      = ! empty( $settings['show_whatsapp_order_link'] );
+$use_bn       = ! empty( $settings['use_bangla_numerals'] );
 ?>
 <div class="rw2p-tpl-<?php echo esc_attr( $template_slug ); ?>">
 	<?php foreach ( $rows as $row ) : ?>
@@ -37,13 +42,17 @@ $show_disc  = ! empty( $settings['show_discount_badge'] );
 								<?php if ( $show_img ) : ?>
 									<tr>
 										<td class="rw2p-card-img-cell">
-											<a href="<?php echo esc_url( $item['url'] ); ?>">
-												<?php if ( ! empty( $item['image_path'] ) ) : ?>
-													<img class="rw2p-card-img" src="<?php echo esc_attr( $item['image_path'] ); ?>" alt="" />
-												<?php else : ?>
-													<div class="rw2p-placeholder-box"><?php esc_html_e( 'No Image', 'royal-woo2pdf' ); ?></div>
-												<?php endif; ?>
-											</a>
+											<?php if ( $enable_links && ! empty( $item['url'] ) ) : ?>
+												<a href="<?php echo esc_url( $item['url'] ); ?>">
+											<?php endif; ?>
+											<?php if ( ! empty( $item['image_path'] ) ) : ?>
+												<img class="rw2p-card-img" src="<?php echo esc_attr( $item['image_path'] ); ?>" alt="" />
+											<?php else : ?>
+												<div class="rw2p-placeholder-box"><?php esc_html_e( 'No Image', 'royal-woo2pdf' ); ?></div>
+											<?php endif; ?>
+											<?php if ( $enable_links && ! empty( $item['url'] ) ) : ?>
+												</a>
+											<?php endif; ?>
 										</td>
 									</tr>
 								<?php endif; ?>
@@ -51,20 +60,36 @@ $show_disc  = ! empty( $settings['show_discount_badge'] );
 									<td class="rw2p-card-body">
 										<?php
 										$has_disc = $show_disc && ! empty( $item['is_on_sale'] ) && (int) $item['discount_pct'] > 0;
+										$has_new  = $show_new && ! empty( $item['is_new'] );
+										$has_feat = $show_feat && ! empty( $item['is_featured'] );
 										$has_out  = empty( $item['in_stock'] );
 										$show_in  = $show_stock && ! empty( $item['in_stock'] );
+										$disc_str = $use_bn ? RW2P_Generator::to_bangla_numerals( (int) $item['discount_pct'] ) : (string) (int) $item['discount_pct'];
 										?>
-										<?php if ( $has_disc || $has_out || $show_in ) : ?>
-											<div class="rw2p-badge-row">
-												<?php if ( $has_disc ) : ?>
-													<span class="rw2p-badge-discount">-<?php echo esc_html( (int) $item['discount_pct'] ); ?>%</span>
-												<?php endif; ?>
-												<?php if ( $has_out ) : ?>
-													<span class="rw2p-badge-out"><?php esc_html_e( 'Stock Out', 'royal-woo2pdf' ); ?></span>
-												<?php elseif ( $show_in ) : ?>
-													<span class="rw2p-badge-in"><?php esc_html_e( 'In Stock', 'royal-woo2pdf' ); ?></span>
-												<?php endif; ?>
-											</div>
+										<?php if ( $has_disc || $has_new || $has_feat || $has_out || $show_in ) : ?>
+											<?php
+											$badge_cells = array();
+											if ( $has_disc ) {
+												$badge_cells[] = '<td class="rw2p-badge-discount">-' . esc_html( $disc_str ) . '%</td>';
+											}
+											if ( $has_new ) {
+												$badge_cells[] = '<td class="rw2p-badge-new">' . esc_html__( 'NEW', 'royal-woo2pdf' ) . '</td>';
+											}
+											if ( $has_feat ) {
+												$badge_cells[] = '<td class="rw2p-badge-featured">' . esc_html__( 'FEATURED', 'royal-woo2pdf' ) . '</td>';
+											}
+											if ( $has_out ) {
+												$badge_cells[] = '<td class="rw2p-badge-out">' . esc_html__( 'Stock Out', 'royal-woo2pdf' ) . '</td>';
+											} elseif ( $show_in ) {
+												$badge_cells[] = '<td class="rw2p-badge-in">' . esc_html__( 'In Stock', 'royal-woo2pdf' ) . '</td>';
+											}
+											?>
+											<table class="rw2p-badge-tbl" cellpadding="0" cellspacing="0">
+												<tr>
+													<?php echo implode( '<td class="rw2p-badge-gap">&nbsp;</td>', $badge_cells ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+												</tr>
+											</table>
+											<div class="rw2p-card-spacer-sm">&nbsp;</div>
 										<?php endif; ?>
 
 										<?php if ( $show_cat && '' !== $item['category'] ) : ?>
@@ -72,7 +97,11 @@ $show_disc  = ! empty( $settings['show_discount_badge'] );
 										<?php endif; ?>
 
 										<div class="rw2p-prod-name">
-											<a href="<?php echo esc_url( $item['url'] ); ?>"><?php echo esc_html( $item['name'] ); ?></a>
+											<?php if ( $enable_links && ! empty( $item['url'] ) ) : ?>
+												<a href="<?php echo esc_url( $item['url'] ); ?>"><?php echo esc_html( $item['name'] ); ?></a>
+											<?php else : ?>
+												<?php echo esc_html( $item['name'] ); ?>
+											<?php endif; ?>
 										</div>
 
 										<?php if ( $show_sku && '' !== $item['sku'] ) : ?>
@@ -80,6 +109,7 @@ $show_disc  = ! empty( $settings['show_discount_badge'] );
 										<?php endif; ?>
 
 										<?php if ( $show_desc && '' !== $item['short_desc'] ) : ?>
+											<div class="rw2p-card-spacer-xs">&nbsp;</div>
 											<div class="rw2p-prod-desc"><?php echo esc_html( $item['short_desc'] ); ?></div>
 										<?php endif; ?>
 									</td>
@@ -93,6 +123,11 @@ $show_disc  = ! empty( $settings['show_discount_badge'] );
 											<?php if ( $show_sale && ! empty( $item['is_on_sale'] ) && '' !== $item['regular_text'] ) : ?>
 												&nbsp;<span class="rw2p-price-regular"><?php echo esc_html( $item['regular_text'] ); ?></span>
 											<?php endif; ?>
+										<?php endif; ?>
+										<?php if ( $show_wa && ! empty( $item['whatsapp_url'] ) ) : ?>
+											<div class="rw2p-wa-wrap">
+												<a class="rw2p-wa-link" href="<?php echo esc_url( $item['whatsapp_url'] ); ?>"><?php esc_html_e( 'Order on WhatsApp', 'royal-woo2pdf' ); ?></a>
+											</div>
 										<?php endif; ?>
 									</td>
 								</tr>
