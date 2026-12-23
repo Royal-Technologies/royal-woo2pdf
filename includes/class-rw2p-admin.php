@@ -1446,41 +1446,6 @@ class RW2P_Admin {
 				</div>
 				<div class="rw2p-changelog-entry">
 					<div class="rw2p-changelog-ver">
-						<span class="rw2p-badge-perm">v26.12.23.3</span>
-						<span class="rw2p-muted-small">2026-12-23</span>
-					</div>
-					<ul class="rw2p-help-list">
-						<li><?php esc_html_e( 'Upgraded the PDF cover page to full-bleed A4 Portrait and Landscape vector SVG designs with zero margins and clean header/footer suppression on page 1.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added Cover Page Design dropdown in Settings (Match Catalog Template, Executive Gradient, Diagonal Split, Dark Geometric, Sidebar Editorial, Modern Wave, Minimal Luxury Frame, Bold Spotlight) with live color-aware mini-preview.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Improved Grid product card spacing with table-based badge rows and roomier padding and line-height so badges, titles, descriptions, and prices never crowd each other.', 'royal-woo2pdf' ); ?></li>
-					</ul>
-				</div>
-				<div class="rw2p-changelog-entry">
-					<div class="rw2p-changelog-ver">
-						<span class="rw2p-badge-perm">v26.12.23.2</span>
-						<span class="rw2p-muted-small">2026-12-23</span>
-					</div>
-					<ul class="rw2p-help-list">
-						<li><?php esc_html_e( 'Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added optional NEW badge (configurable day window) and FEATURED badge for products.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full) to optimize PDF file size.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Added Preview First Page button on the Generate tab to stream a quick sample PDF without modifying latest.pdf or archives.', 'royal-woo2pdf' ); ?></li>
-					</ul>
-				</div>
-				<div class="rw2p-changelog-entry">
-					<div class="rw2p-changelog-ver">
-						<span class="rw2p-badge-perm">v26.12.23.1</span>
-						<span class="rw2p-muted-small">2026-12-23</span>
-					</div>
-					<ul class="rw2p-help-list">
-						<li><?php esc_html_e( 'Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order.', 'royal-woo2pdf' ); ?></li>
-						<li><?php esc_html_e( 'Applied custom category order during PDF generation for both Include and Exclude modes, with automatic fallback to WooCommerce order and name for newly added categories.', 'royal-woo2pdf' ); ?></li>
-					</ul>
-				</div>
-				<div class="rw2p-changelog-entry">
-					<div class="rw2p-changelog-ver">
 						<span class="rw2p-badge-perm">v26.12.23</span>
 						<span class="rw2p-muted-small">2026-12-23</span>
 					</div>
@@ -1489,6 +1454,16 @@ class RW2P_Admin {
 						<li><?php esc_html_e( 'Bundled mPDF with Hind Siliguri font for accurate Bengali shaping.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Four visual templates (Classic Store, Modern Soft, Minimal Clean, Bold Tech) with primary/accent color pickers and one-click presets.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Grid (2/3/4 columns) and Price List layouts on A4 Portrait or Landscape.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Upgraded the PDF cover page to full-bleed A4 Portrait and Landscape vector SVG designs with zero margins and clean header/footer suppression on page 1.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Cover Page Design dropdown in Settings (Match Catalog Template, Executive Gradient, Diagonal Split, Dark Geometric, Sidebar Editorial, Modern Wave, Minimal Luxury Frame, Bold Spotlight) with live color-aware mini-preview.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Improved Grid product card spacing with table-based badge rows and roomier padding and line-height so badges, titles, descriptions, and prices never crowd each other.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order, applied in both Include and Exclude modes with fallback to WooCommerce order and name.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional NEW badge (configurable day window) and FEATURED badge for products.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full) to optimize PDF file size.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added Preview First Page button on the Generate tab to stream a quick sample PDF without modifying latest.pdf or archives.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Atomic saving to dated archive file plus permanent latest.pdf link.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'WP-Cron scheduled generation, 5-minute debounced product-change regeneration, and auto-cleanup.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Shortcode [royal_woo2pdf_download] with zero jQuery dependency.', 'royal-woo2pdf' ); ?></li>

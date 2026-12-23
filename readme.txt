@@ -62,28 +62,21 @@ No. It appears only once under the first matching category in category order.
 
 == Changelog ==
 
-= 26.12.23.3 =
+= 26.12.23 =
+* Feature: Initial free and open-source release of Royal Woo2PDF.
+* Feature: Bundled mPDF with Hind Siliguri font for accurate Bengali shaping.
+* Feature: Four visual templates (Classic Store, Modern Soft, Minimal Clean, Bold Tech) with color pickers and presets.
+* Feature: Grid (2/3/4 columns) and Price List layouts on A4 Portrait or Landscape.
 * Feature: Upgraded the PDF cover page to true full-bleed A4 Portrait and Landscape vector designs with zero margins and clean header/footer suppression on page 1.
 * Feature: Added Cover Page Design dropdown in Settings (Match Catalog Template, Executive Gradient, Diagonal Split, Dark Geometric, Sidebar Editorial, Modern Wave, Minimal Luxury Frame, Bold Spotlight) with live color-aware mini-preview.
 * Improvement: Improved Grid product card spacing using table-based badge rows and increased padding/line-height so badges, titles, descriptions, and prices have clean breathing room.
-
-= 26.12.23.2 =
+* Feature: Added custom category ordering in Settings with drag-and-drop, Up/Down move buttons, and Reset Order, applied in both Include and Exclude modes with fallback to WooCommerce order and name.
 * Feature: Added optional PDF category bookmarks (sidebar outline).
 * Feature: Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.
 * Feature: Added optional NEW badge (configurable day window) and FEATURED badge for products.
 * Feature: Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.
 * Feature: Added Product Image Size selector (Medium, WooCommerce Thumbnail, Thumbnail, Full).
 * Feature: Added Preview First Page button on the Generate tab to preview a sample PDF without touching latest.pdf or archives.
-
-= 26.12.23.1 =
-* Feature: Added custom category ordering in Settings with drag-and-drop, Up/Down move buttons, and Reset Order.
-* Improvement: Saved custom category order applies to PDF generation in both Include and Exclude modes, and newly added categories fall back to WooCommerce order and name.
-
-= 26.12.23 =
-* Feature: Initial free and open-source release of Royal Woo2PDF.
-* Feature: Bundled mPDF with Hind Siliguri font for accurate Bengali shaping.
-* Feature: Four visual templates (Classic Store, Modern Soft, Minimal Clean, Bold Tech) with color pickers and presets.
-* Feature: Grid (2/3/4 columns) and Price List layouts on A4 Portrait or Landscape.
 * Feature: Atomic saving for dated archives plus permanent latest.pdf.
 * Feature: WP-Cron scheduled builds, 5-minute debounced product-change regeneration, and auto-cleanup.
 * Feature: Shortcode [royal_woo2pdf_download] with lightweight CSS and no jQuery.
