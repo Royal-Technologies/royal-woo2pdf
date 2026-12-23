@@ -24,11 +24,34 @@ class RW2P_Updater {
 	const TRANSIENT_KEY = 'rw2p_github_update';
 
 	/**
-	 * Cache lifetime in seconds (12 hours).
+	 * Cache lifetime in seconds for successful lookups (12 hours).
 	 *
 	 * @var int
 	 */
 	const CACHE_TTL = 43200;
+
+	/**
+	 * Cache lifetime in seconds after failed lookups (15 minutes).
+	 *
+	 * @var int
+	 */
+	const ERROR_CACHE_TTL = 900;
+
+	/**
+	 * In-memory per-request cache so duplicate transient writes only fetch once.
+	 *
+	 * Uses false for "not fetched yet" and null for "fetched and unavailable".
+	 *
+	 * @var array|false|null
+	 */
+	private static $request_cache = false;
+
+	/**
+	 * Whether a forced check was requested on update-core.php?force-check=1.
+	 *
+	 * @var bool
+	 */
+	private static $force_checked = false;
 
 	/**
 	 * Hook into WordPress plugin update checks.
@@ -36,24 +59,120 @@ class RW2P_Updater {
 	 * @return void
 	 */
 	public static function init() {
+		add_action( 'load-update-core.php', array( __CLASS__, 'maybe_force_check' ), 5 );
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'clear_cache_after_upgrade' ), 10, 2 );
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check_update' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'plugin_info' ), 10, 3 );
 	}
 
 	/**
-	 * Fetch latest release info from GitHub API (cached for 12 hours).
+	 * Bypass cached GitHub metadata when clicking "Check again." on update-core.php.
+	 *
+	 * WordPress core only passes force-check=1 to wp_version_check(), not to
+	 * custom plugin updaters. Running at priority 5 clears our cache and the
+	 * update_plugins transient before wp_update_plugins() runs at priority 10.
+	 *
+	 * @return void
+	 */
+	public static function maybe_force_check() {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['force-check'] ) ) {
+			return;
+		}
+
+		self::$force_checked = true;
+		self::$request_cache = false;
+		delete_transient( self::TRANSIENT_KEY );
+		delete_site_transient( 'update_plugins' );
+	}
+
+	/**
+	 * Clear cached release info after this plugin is updated.
+	 *
+	 * @param WP_Upgrader $upgrader   WP_Upgrader instance.
+	 * @param array       $hook_extra Update details.
+	 * @return void
+	 */
+	public static function clear_cache_after_upgrade( $upgrader, $hook_extra ) {
+		unset( $upgrader );
+
+		if (
+			empty( $hook_extra['action'] ) ||
+			'update' !== $hook_extra['action'] ||
+			empty( $hook_extra['type'] ) ||
+			'plugin' !== $hook_extra['type']
+		) {
+			return;
+		}
+
+		$plugins = array();
+		if ( ! empty( $hook_extra['plugins'] ) && is_array( $hook_extra['plugins'] ) ) {
+			$plugins = $hook_extra['plugins'];
+		} elseif ( ! empty( $hook_extra['plugin'] ) && is_string( $hook_extra['plugin'] ) ) {
+			$plugins = array( $hook_extra['plugin'] );
+		}
+
+		if ( in_array( RW2P_PLUGIN_BASENAME, $plugins, true ) ) {
+			self::$request_cache = false;
+			delete_transient( self::TRANSIENT_KEY );
+		}
+	}
+
+	/**
+	 * Fetch latest release info from GitHub API with web redirect fallback.
+	 *
+	 * Falls back to the public /releases/latest redirect and expanded_assets
+	 * endpoint when api.github.com is rate-limited (HTTP 403) or unreachable.
 	 *
 	 * @param bool $force Bypass cache when explicitly triggered by admin.
 	 * @return array|null Normalized release data or null on failure.
 	 */
 	public static function get_latest_release( $force = false ) {
 		if ( ! $force ) {
+			if ( false !== self::$request_cache ) {
+				return self::$request_cache;
+			}
+
 			$cached = get_transient( self::TRANSIENT_KEY );
 			if ( is_array( $cached ) ) {
-				return ! empty( $cached['version'] ) ? $cached : null;
+				self::$request_cache = ! empty( $cached['version'] ) ? $cached : null;
+				return self::$request_cache;
 			}
 		}
 
+		$release = self::fetch_release_via_api();
+		if ( ! is_array( $release ) ) {
+			$release = self::fetch_release_via_web();
+		}
+
+		if ( is_array( $release ) && ! empty( $release['version'] ) && ! empty( $release['download_url'] ) ) {
+			self::$request_cache = $release;
+			set_transient( self::TRANSIENT_KEY, $release, self::CACHE_TTL );
+			return $release;
+		}
+
+		self::$request_cache = null;
+		set_transient(
+			self::TRANSIENT_KEY,
+			array(
+				'empty'      => true,
+				'checked_at' => time(),
+			),
+			self::ERROR_CACHE_TTL
+		);
+		return null;
+	}
+
+	/**
+	 * Fetch latest release metadata from the GitHub REST API.
+	 *
+	 * @return array|null
+	 */
+	private static function fetch_release_via_api() {
 		$api_url  = 'https://api.github.com/repos/' . RW2P_GITHUB_REPO . '/releases/latest';
 		$response = wp_remote_get(
 			$api_url,
@@ -66,20 +185,12 @@ class RW2P_Updater {
 			)
 		);
 
-		if ( is_wp_error( $response ) ) {
-			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
-			return null;
-		}
-
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		if ( 200 !== $code ) {
-			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 			return null;
 		}
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $body ) || empty( $body['tag_name'] ) ) {
-			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
 			return null;
 		}
 
@@ -98,22 +209,98 @@ class RW2P_Updater {
 		}
 
 		if ( '' === $zip_url ) {
-			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
 			return null;
 		}
 
-		$version = ltrim( sanitize_text_field( $body['tag_name'] ), 'vV' );
-		$release = array(
-			'version'      => $version,
+		return array(
+			'version'      => ltrim( sanitize_text_field( $body['tag_name'] ), 'vV' ),
 			'download_url' => $zip_url,
 			'html_url'     => ! empty( $body['html_url'] ) ? esc_url_raw( $body['html_url'] ) : 'https://github.com/' . RW2P_GITHUB_REPO . '/releases',
 			'published_at' => ! empty( $body['published_at'] ) ? sanitize_text_field( $body['published_at'] ) : '',
 			'body'         => ! empty( $body['body'] ) ? wp_kses_post( wpautop( $body['body'] ) ) : '',
 			'checked_at'   => time(),
 		);
+	}
 
-		set_transient( self::TRANSIENT_KEY, $release, self::CACHE_TTL );
-		return $release;
+	/**
+	 * Fallback: discover latest release tag and ZIP URL via public GitHub pages.
+	 *
+	 * Does not consume the 60 requests/hour unauthenticated REST API quota.
+	 *
+	 * @return array|null
+	 */
+	private static function fetch_release_via_web() {
+		$latest_url = 'https://github.com/' . RW2P_GITHUB_REPO . '/releases/latest';
+		$response   = wp_remote_get(
+			$latest_url,
+			array(
+				'timeout'     => 8,
+				'redirection' => 0,
+				'headers'     => array(
+					'User-Agent' => 'Royal-Woo2PDF/' . RW2P_VERSION,
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( ! in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+			return null;
+		}
+
+		$location = wp_remote_retrieve_header( $response, 'location' );
+		if ( ! is_string( $location ) || ! preg_match( '~/releases/tag/([^/?#]+)$~', $location, $matches ) ) {
+			return null;
+		}
+
+		$tag = rawurldecode( $matches[1] );
+		if ( ! preg_match( '/^[A-Za-z0-9._-]+$/', $tag ) ) {
+			return null;
+		}
+
+		$version = ltrim( sanitize_text_field( $tag ), 'vV' );
+		if ( '' === $version ) {
+			return null;
+		}
+
+		$zip_url    = '';
+		$assets_url = 'https://github.com/' . RW2P_GITHUB_REPO . '/releases/expanded_assets/' . rawurlencode( $tag );
+		$assets_res = wp_remote_get(
+			$assets_url,
+			array(
+				'timeout' => 8,
+				'headers' => array(
+					'User-Agent' => 'Royal-Woo2PDF/' . RW2P_VERSION,
+				),
+			)
+		);
+
+		if ( ! is_wp_error( $assets_res ) && 200 === (int) wp_remote_retrieve_response_code( $assets_res ) ) {
+			$assets_html = wp_remote_retrieve_body( $assets_res );
+			$prefix      = '/' . RW2P_GITHUB_REPO . '/releases/download/' . $tag . '/';
+			if (
+				is_string( $assets_html ) &&
+				preg_match( '#href="(' . preg_quote( $prefix, '#' ) . '[^"]+\.zip)"#i', $assets_html, $asset_match )
+			) {
+				$zip_url = esc_url_raw( 'https://github.com' . $asset_match[1] );
+			}
+		}
+
+		if ( '' === $zip_url ) {
+			return null;
+		}
+
+		return array(
+			'version'      => $version,
+			'download_url' => $zip_url,
+			'html_url'     => esc_url_raw( 'https://github.com/' . RW2P_GITHUB_REPO . '/releases/tag/' . rawurlencode( $tag ) ),
+			'published_at' => '',
+			'body'         => '',
+			'checked_at'   => time(),
+		);
 	}
 
 	/**
@@ -195,7 +382,9 @@ class RW2P_Updater {
 			$item->banners = $banners;
 		}
 
-		$release = self::get_latest_release( false );
+		$force               = self::$force_checked;
+		self::$force_checked = false;
+		$release             = self::get_latest_release( $force );
 		if (
 			is_array( $release ) &&
 			! empty( $release['version'] ) &&
