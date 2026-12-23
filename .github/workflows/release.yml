@@ -1,0 +1,52 @@
+name: Build & Release Royal Woo2PDF
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 7.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: gd, mbstring, xml, zip, iconv
+          tools: composer:v2
+
+      - name: Install production dependencies (mPDF)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Build installable royal-woo2pdf.zip
+        run: |
+          mkdir -p build/royal-woo2pdf
+          rsync -a --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.gitignore' \
+            --exclude='AGENTS.md' \
+            --exclude='build' \
+            --exclude='dist' \
+            --exclude='scratch' \
+            --exclude='*.zip' \
+            --exclude='*.bat' \
+            --exclude='*.log' \
+            --exclude='vendor/mpdf/mpdf/ttfonts/Sun-Ext*' \
+            --exclude='vendor/mpdf/mpdf/tmp/*' \
+            ./ build/royal-woo2pdf/
+          cd build
+          zip -r ../royal-woo2pdf.zip royal-woo2pdf/
+          ls -lh ../royal-woo2pdf.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: royal-woo2pdf.zip
+          generate_release_notes: true

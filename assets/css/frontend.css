@@ -1,0 +1,57 @@
+/* Royal Woo2PDF - Lightweight frontend button styles (no jQuery) */
+
+.rw2p-download-wrap {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+.rw2p-download-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 11px 20px;
+	border-radius: 8px;
+	background-color: var(--rw2p-primary, #14532d);
+	color: #ffffff !important;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.25;
+	text-decoration: none !important;
+	border: 0;
+	box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.35);
+	transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.rw2p-download-btn:hover,
+.rw2p-download-btn:focus {
+	opacity: 0.92;
+	transform: translateY(-1px);
+	color: #ffffff !important;
+}
+
+.rw2p-btn-icon {
+	flex-shrink: 0;
+}
+
+.rw2p-download-date {
+	font-size: 12.5px;
+	color: #64748b;
+}
+
+.rw2p-admin-notice {
+	display: inline-block;
+	padding: 8px 14px;
+	border-radius: 6px;
+	background: #fef3c7;
+	border: 1px solid #fcd34d;
+	color: #92400e;
+	font-size: 13px;
+}
+
+.rw2p-admin-notice a {
+	color: #78350f;
+	font-weight: 600;
+	text-decoration: underline;
+}

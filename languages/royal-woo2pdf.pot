@@ -1,0 +1,1017 @@
+# Copyright (C) 2026 Royal Technologies
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Royal Woo2PDF 26.12.23\n"
+"Report-Msgid-Bugs-To: https://github.com/Royal-Technologies/royal-woo2pdf/issues\n"
+"POT-Creation-Date: 2026-12-23 19:30+0600\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: royal-woo2pdf\n"
+
+#: includes/class-rw2p-admin.php:49
+#: includes/class-rw2p-admin.php:50
+#: includes/class-rw2p-admin.php:200
+msgid "Royal Woo2PDF"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:73
+msgid "Royal Woo2PDF:"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:74
+msgid "WooCommerce is not active. Please install and activate WooCommerce to generate PDF product catalogs."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:114
+#: includes/class-rw2p-admin.php:393
+msgid "Generating your PDF catalog... Please wait."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:115
+msgid "Catalog generated successfully!"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:116
+msgid "Generation failed. Please try again."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:117
+msgid "Copied!"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:118
+msgid "Could not copy automatically. Please select and copy manually."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:119
+msgid "Delete this dated catalog PDF? latest.pdf will not be affected."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:120
+msgid "Deleting..."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:121
+msgid "Could not delete the file."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:122
+msgid "Select Shop Logo"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:123
+msgid "Use This Logo"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:124
+msgid "Checking GitHub Releases..."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:125
+msgid "You are running the latest version."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:126
+msgid "A new version is available:"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:127
+msgid "Could not reach GitHub right now. Please try again later."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:128
+#: includes/class-rw2p-admin.php:897
+msgid "Download"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:129
+#: includes/class-rw2p-admin.php:431
+#: includes/class-rw2p-admin.php:900
+msgid "Copy Link"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:130
+msgid "Products"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:131
+msgid "Pages"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:132
+msgid "File Size"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:133
+msgid "Time"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:134
+msgid "Permanent Link (latest.pdf)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:135
+msgid "Dated Archive File"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:136
+msgid "s"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:137
+msgid "View Release on GitHub"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:162
+msgid "You do not have permission to access this page."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:204
+msgid "Free & Open Source"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:206
+msgid "WooCommerce Active"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:208
+msgid "WooCommerce Inactive"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:212
+msgid "Generate printable WooCommerce product catalogs and price lists with Bengali typography, multiple templates, and a permanent latest.pdf download link."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:219
+msgid "GitHub"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:226
+msgid "Royal Woo2PDF navigation"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:230
+#: royal-woo2pdf.php:138
+msgid "Generate"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:234
+#: royal-woo2pdf.php:139
+msgid "Settings"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:240
+msgid "Files (%d)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:246
+msgid "Help"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:250
+#: includes/class-rw2p-admin.php:1049
+msgid "Changelog"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:301
+msgid "Price List (Rows)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:303
+msgid "Grid (%d Columns)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:304
+#: includes/class-rw2p-admin.php:721
+msgid "A4 Landscape"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:304
+#: includes/class-rw2p-admin.php:720
+msgid "A4 Portrait"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:306
+msgid "All categories (none excluded)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:306
+msgid "Exclude %d selected"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:307
+msgid "All categories"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:307
+msgid "Include %d selected"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:317
+msgid "Products Included"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:324
+#: includes/class-rw2p-admin.php:610
+msgid "Category Mode"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:331
+msgid "Template & Layout"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:338
+msgid "Paper & Colors"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:341
+msgid "Primary Color"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:342
+msgid "Accent Color"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:350
+msgid "Build Your Printable PDF Catalog"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:352
+msgid "Clicking Generate creates a new dated PDF archive file and atomically replaces latest.pdf so your shared Facebook, WhatsApp, and website links always serve the newest catalog."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:357
+msgid "Generate Catalog"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:361
+msgid "Customize Template & Colors"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:370
+msgid "Next auto-generation: %s"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:382
+msgid "Pending regeneration after product changes: %s"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:404
+msgid "Permanent Link"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:405
+msgid "latest.pdf is ready to share"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:414
+msgid "Last generated: %1$s - %2$s products, %3$s pages, %4$s"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:427
+msgid "Download latest.pdf"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:457
+msgid "Catalog Templates & Colors"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:458
+msgid "Choose a visual style for your PDF cover page, category headers, and product cards."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:481
+msgid "Quick Color Palettes"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:482
+msgid "Apply a curated primary and accent pair in one click."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:506
+msgid "Primary Colour"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:510
+msgid "Accent Colour"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:519
+msgid "Shop Branding & Contact Details"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:520
+msgid "Printed on the cover page, running header, and footer. Bengali text is fully supported with Hind Siliguri."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:525
+msgid "Shop Logo"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:526
+msgid "PNG or JPG recommended for crisp print quality."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:535
+msgid "No logo selected"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:539
+msgid "Select Logo"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:540
+msgid "Remove"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:548
+msgid "Shop Name"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:552
+msgid "Tagline"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:556
+msgid "Phone"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:560
+msgid "WhatsApp"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:564
+msgid "Email"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:568
+msgid "Website"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:575
+msgid "Address"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:579
+msgid "Footer Note"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:588
+msgid "Catalog Content & Filters"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:589
+msgid "Control which categories, products, and fields appear in your generated catalog."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:594
+msgid "Catalog Title"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:598
+msgid "Sort Products By"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:600
+msgid "Category, then Name (A-Z)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:601
+msgid "Category, then Price (Low to High)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:602
+msgid "Category, then Price (High to Low)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:603
+msgid "Category, then Menu Order"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:604
+msgid "Category, then Newest First"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:614
+msgid "Include only selected categories (leave empty to include all)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:618
+msgid "Exclude selected categories"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:625
+msgid "Product Categories"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:627
+msgid "Select All"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:629
+msgid "Clear All"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:640
+msgid "Include child categories of selected categories"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:644
+msgid "Only in-stock products (when off, out-of-stock shows Stock Out badge)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:648
+msgid "Expand variations (each variation gets its own row/card)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:653
+msgid "Fields to Show"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:658
+msgid "Product image"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:662
+#: templates/pdf-list.php:34
+msgid "SKU"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:666
+msgid "Category name (Grid)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:670
+msgid "Category name (Price List)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:674
+msgid "Short description (Grid)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:678
+msgid "Short description (Price List)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:682
+msgid "Stock status"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:686
+msgid "Sale price with regular price struck through"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:690
+msgid "Discount percentage badge"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:698
+msgid "Layout & Page Setup"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:703
+msgid "Layout"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:705
+msgid "Grid (Image Cards)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:706
+msgid "Price List (Compact Rows)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:710
+msgid "Grid Columns"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:712
+msgid "2 Columns"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:713
+msgid "3 Columns"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:714
+msgid "4 Columns"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:718
+msgid "Paper Orientation"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:729
+msgid "Include cover page"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:733
+msgid "Start a new page for each category"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:737
+msgid "Show generated date in header/footer"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:745
+msgid "Automation & Cleanup"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:750
+msgid "Auto-Generate Schedule"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:752
+msgid "Off"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:753
+msgid "Daily"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:754
+msgid "Weekly"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:758
+msgid "Time of Day (Site Time)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:762
+msgid "Keep Newest Dated Files (0 = keep all)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:770
+msgid "Regenerate automatically after product changes (5-minute debounce)"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:778
+msgid "Save Settings"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:796
+msgid "Activate WooCommerce to choose product categories."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:813
+msgid "No product categories found yet."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:846
+msgid "Generated PDF Files"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:852
+msgid "Showing %1$d dated archive(s). Auto-cleanup keeps the newest %2$d dated file(s). latest.pdf is never deleted."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:857
+msgid "Auto-cleanup is disabled (keeping all dated files). latest.pdf is never deleted."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:866
+msgid "No catalogs generated yet"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:867
+msgid "Head over to the Generate tab to build your first PDF catalog."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:869
+msgid "Go to Generate"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:877
+msgid "File Name"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:878
+msgid "Generated Date"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:879
+msgid "Size"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:880
+msgid "Actions"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:890
+msgid "PERMANENT"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:904
+msgid "Delete"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:907
+msgid "Protected"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:931
+msgid "Download Shortcode"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:933
+msgid "Add a styled download button anywhere on your site (uses your primary color, zero jQuery):"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:936
+#: includes/class-rw2p-admin.php:941
+#: includes/class-rw2p-admin.php:958
+msgid "Copy"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:938
+msgid "With custom label, date stamp, and extra CSS class:"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:944
+msgid "Button label (default: Download Catalog (PDF))."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:945
+msgid "Set yes to show \"Updated: <date>\" under the button."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:946
+msgid "Optional custom CSS class names."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:952
+msgid "Where Files Are Saved"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:954
+msgid "Output Folder:"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:955
+msgid "Permanent Public URL:"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:961
+msgid "Share this URL on Facebook, WhatsApp, or email. Every time you regenerate the catalog, latest.pdf is replaced atomically while keeping your older dated archives."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:968
+msgid "Frequently Asked Questions"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:972
+msgid "Does this plugin support Bengali product names and shop addresses?"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:973
+msgid "Yes. Hind Siliguri (OFL licensed) is bundled directly inside assets/fonts/ and registered with mPDF OpenType shaping so Bengali conjuncts and vowel signs render accurately."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:976
+msgid "What happens to a product that belongs to two included categories?"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:977
+msgid "It appears only once, under the first matching category in category order, so your catalog never contains duplicates."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:980
+msgid "Are generated PDFs deleted when I uninstall the plugin?"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:981
+msgid "No. Uninstalling removes plugin settings and scheduled cron events, but keeps wp-content/uploads/royal-woo2pdf/ so shared download links keep working."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:984
+msgid "Is there any Pro version or license key?"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:985
+msgid "No. Royal Woo2PDF is 100% free and open-source under GPL-2.0-or-later. All updates come directly from GitHub Releases."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1004
+msgid "GitHub Updates"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1005
+msgid "Checks public GitHub Releases at most once every 12 hours. No token, no tracking, and zero data sent."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1009
+msgid "Installed Version"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1013
+msgid "Repository"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1024
+msgid "Check for Updates"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1027
+msgid "All Releases"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1037
+msgid "Update available: v%s"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1042
+msgid "View Release"
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1057
+msgid "Initial open-source release of Royal Woo2PDF."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1058
+msgid "Bundled mPDF with Hind Siliguri font for accurate Bengali shaping."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1059
+msgid "Four visual templates (Classic Store, Modern Soft, Minimal Clean, Bold Tech) with primary/accent color pickers and one-click presets."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1060
+msgid "Grid (2/3/4 columns) and Price List layouts on A4 Portrait or Landscape."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1061
+msgid "Atomic saving to dated archive file plus permanent latest.pdf link."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1062
+msgid "WP-Cron scheduled generation, 5-minute debounced product-change regeneration, and auto-cleanup."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1063
+msgid "Shortcode [royal_woo2pdf_download] with zero jQuery dependency."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1064
+msgid "Built-in GitHub Releases update checker (12-hour transient cache)."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1082
+#: includes/class-rw2p-admin.php:1108
+#: includes/class-rw2p-admin.php:1141
+msgid "Permission denied."
+msgstr ""
+
+#: includes/class-rw2p-admin.php:1125
+msgid "Catalog file deleted."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:105
+msgid "WooCommerce must be active before generating a product catalog."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:127
+msgid "The bundled mPDF library (vendor/autoload.php) is missing. Please install the full release ZIP."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:135
+msgid "Could not load the mPDF class. Please reinstall the plugin from the release ZIP."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:158
+msgid "No product categories match your current category filter settings."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:311
+msgid "No visible published products matched your filters. Please check your category and stock settings."
+msgstr ""
+
+#: includes/class-rw2p-generator.php:356
+msgid "PDF generation failed: %s"
+msgstr ""
+
+#: includes/class-rw2p-generator.php:443
+#: includes/class-rw2p-settings.php:65
+#: templates/pdf-cover.php:20
+msgid "Product Catalog & Price List"
+msgstr ""
+
+#: includes/class-rw2p-generator.php:800
+msgid "Call for price"
+msgstr ""
+
+#: includes/class-rw2p-generator.php:1070
+msgid "%d product"
+msgid_plural "%d products"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rw2p-settings.php:60
+msgid "Prices and stock may change without notice. Please call to confirm before ordering."
+msgstr ""
+
+#: includes/class-rw2p-settings.php:107
+msgid "Classic Store"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:108
+msgid "Solid category bands, crisp bordered cards, and a balanced retail look."
+msgstr ""
+
+#: includes/class-rw2p-settings.php:111
+msgid "Modern Soft"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:112
+msgid "Soft tinted surfaces, left-accent headers, and prominent price badges."
+msgstr ""
+
+#: includes/class-rw2p-settings.php:115
+msgid "Minimal Clean"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:116
+msgid "Airy whitespace, subtle hairline dividers, and a refined boutique aesthetic."
+msgstr ""
+
+#: includes/class-rw2p-settings.php:119
+msgid "Bold Tech"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:120
+msgid "High-contrast dark header bars and punchy accent callouts for tech shops."
+msgstr ""
+
+#: includes/class-rw2p-settings.php:133
+msgid "Royal Emerald"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:138
+msgid "Deep Navy"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:143
+msgid "Slate Tech"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:148
+msgid "Crimson Retail"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:153
+msgid "Royal Violet"
+msgstr ""
+
+#: includes/class-rw2p-settings.php:158
+msgid "Ocean Teal"
+msgstr ""
+
+#: includes/class-rw2p-shortcode.php:55
+msgid "Download Catalog (PDF)"
+msgstr ""
+
+#: includes/class-rw2p-shortcode.php:71
+msgid "No PDF catalog has been generated yet."
+msgstr ""
+
+#: includes/class-rw2p-shortcode.php:72
+msgid "Generate Catalog Now"
+msgstr ""
+
+#: includes/class-rw2p-shortcode.php:120
+#: templates/pdf-cover.php:79
+#: templates/pdf-cover.php:168
+msgid "Updated: %s"
+msgstr ""
+
+#: includes/class-rw2p-storage.php:109
+msgid "Could not create the PDF output folder inside wp-content/uploads/royal-woo2pdf/. Please check directory permissions."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:205
+msgid "The generated file did not pass PDF integrity checks. Existing catalog files were left untouched."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:220
+msgid "Could not save the dated catalog PDF. Existing catalog files were left untouched."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:231
+msgid "Could not prepare the new latest.pdf file. The previous latest.pdf was left untouched."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:246
+msgid "Could not replace latest.pdf. Please check file permissions inside wp-content/uploads/royal-woo2pdf/."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:383
+msgid "latest.pdf cannot be deleted from this list because it serves as the permanent download link."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:390
+msgid "Invalid catalog file name."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:401
+msgid "The requested catalog file could not be found."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:411
+msgid "Access denied for this file path."
+msgstr ""
+
+#: includes/class-rw2p-storage.php:419
+msgid "Could not delete the file. Please check directory permissions."
+msgstr ""
+
+#: includes/class-rw2p-updater.php:180
+msgid "Free and open-source WooCommerce PDF catalog and price list generator with full Bengali font support, multiple catalog templates, color presets, permanent latest.pdf link, WP-Cron automation, and a frontend download shortcode."
+msgstr ""
+
+#: includes/class-rw2p-updater.php:181
+msgid "See the GitHub Releases page for full release notes."
+msgstr ""
+
+#: templates/pdf-cover.php:34
+msgid "Address:"
+msgstr ""
+
+#: templates/pdf-cover.php:38
+msgid "Phone:"
+msgstr ""
+
+#: templates/pdf-cover.php:41
+msgid "WhatsApp:"
+msgstr ""
+
+#: templates/pdf-cover.php:48
+msgid "Email:"
+msgstr ""
+
+#: templates/pdf-cover.php:51
+msgid "Website:"
+msgstr ""
+
+#: templates/pdf-cover.php:107
+msgid "Generated on %s"
+msgstr ""
+
+#: templates/pdf-cover.php:133
+msgid "Edition: %s"
+msgstr ""
+
+#: templates/pdf-footer.php:30
+msgid "Page {PAGENO} of {nbpg}"
+msgstr ""
+
+#: templates/pdf-grid.php:44
+msgid "No Image"
+msgstr ""
+
+#: templates/pdf-grid.php:63
+#: templates/pdf-list.php:83
+msgid "Stock Out"
+msgstr ""
+
+#: templates/pdf-grid.php:65
+#: templates/pdf-list.php:85
+msgid "In Stock"
+msgstr ""
+
+#: templates/pdf-grid.php:79
+msgid "SKU:"
+msgstr ""
+
+#: templates/pdf-header.php:23
+msgid "Tel:"
+msgstr ""
+
+#: templates/pdf-header.php:26
+msgid "WA:"
+msgstr ""
+
+#: templates/pdf-list.php:30
+msgid "Image"
+msgstr ""
+
+#: templates/pdf-list.php:32
+msgid "Product"
+msgstr ""
+
+#: templates/pdf-list.php:37
+msgid "Category"
+msgstr ""
+
+#: templates/pdf-list.php:40
+msgid "Stock"
+msgstr ""
+
+#: templates/pdf-list.php:42
+msgid "Price"
+msgstr ""
+
+#: templates/pdf-list.php:58
+msgid "N/A"
+msgstr ""
+

@@ -1,0 +1,14 @@
+# Composer dependencies (installed into release ZIP via GitHub Actions)
+/vendor/
+
+# Local build, IDE, and OS artifacts
+.DS_Store
+Thumbs.db
+*.zip
+*.log
+*.bat
+/build/
+/dist/
+/scratch/
+.vscode/
+.idea/

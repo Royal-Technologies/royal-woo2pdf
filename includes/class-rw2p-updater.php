@@ -1,0 +1,186 @@
+<?php
+/**
+ * GitHub Releases updater for Royal Woo2PDF.
+ *
+ * Checks the public GitHub Releases API for Royal-Technologies/royal-woo2pdf
+ * at most once every 12 hours (cached in a transient). No token, no tracking,
+ * and fails silently when GitHub is unreachable.
+ *
+ * @package RoyalWoo2PDF
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class RW2P_Updater
+ */
+class RW2P_Updater {
+
+	/**
+	 * Transient key for cached release metadata.
+	 *
+	 * @var string
+	 */
+	const TRANSIENT_KEY = 'rw2p_github_update';
+
+	/**
+	 * Cache lifetime in seconds (12 hours).
+	 *
+	 * @var int
+	 */
+	const CACHE_TTL = 43200;
+
+	/**
+	 * Hook into WordPress plugin update checks.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check_update' ) );
+		add_filter( 'plugins_api', array( __CLASS__, 'plugin_info' ), 10, 3 );
+	}
+
+	/**
+	 * Fetch latest release info from GitHub API (cached for 12 hours).
+	 *
+	 * @param bool $force Bypass cache when explicitly triggered by admin.
+	 * @return array|null Normalized release data or null on failure.
+	 */
+	public static function get_latest_release( $force = false ) {
+		if ( ! $force ) {
+			$cached = get_transient( self::TRANSIENT_KEY );
+			if ( is_array( $cached ) ) {
+				return ! empty( $cached['version'] ) ? $cached : null;
+			}
+		}
+
+		$api_url  = 'https://api.github.com/repos/' . RW2P_GITHUB_REPO . '/releases/latest';
+		$response = wp_remote_get(
+			$api_url,
+			array(
+				'timeout' => 8,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'Royal-Woo2PDF/' . RW2P_VERSION,
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
+			return null;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $code ) {
+			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
+			return null;
+		}
+
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $body ) || empty( $body['tag_name'] ) ) {
+			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
+			return null;
+		}
+
+		$zip_url = '';
+		if ( ! empty( $body['assets'] ) && is_array( $body['assets'] ) ) {
+			foreach ( $body['assets'] as $asset ) {
+				if (
+					! empty( $asset['browser_download_url'] ) &&
+					! empty( $asset['name'] ) &&
+					substr( strtolower( $asset['name'] ), -4 ) === '.zip'
+				) {
+					$zip_url = esc_url_raw( $asset['browser_download_url'] );
+					break;
+				}
+			}
+		}
+
+		if ( '' === $zip_url ) {
+			set_transient( self::TRANSIENT_KEY, array( 'empty' => true ), self::CACHE_TTL );
+			return null;
+		}
+
+		$version = ltrim( sanitize_text_field( $body['tag_name'] ), 'vV' );
+		$release = array(
+			'version'      => $version,
+			'download_url' => $zip_url,
+			'html_url'     => ! empty( $body['html_url'] ) ? esc_url_raw( $body['html_url'] ) : 'https://github.com/' . RW2P_GITHUB_REPO . '/releases',
+			'published_at' => ! empty( $body['published_at'] ) ? sanitize_text_field( $body['published_at'] ) : '',
+			'body'         => ! empty( $body['body'] ) ? wp_kses_post( wpautop( $body['body'] ) ) : '',
+			'checked_at'   => time(),
+		);
+
+		set_transient( self::TRANSIENT_KEY, $release, self::CACHE_TTL );
+		return $release;
+	}
+
+	/**
+	 * Inject update object into WordPress update_plugins transient when a newer release exists.
+	 *
+	 * @param object $transient Update plugins transient.
+	 * @return object
+	 */
+	public static function check_update( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+
+		$release = self::get_latest_release( false );
+		if ( ! $release || empty( $release['version'] ) || empty( $release['download_url'] ) ) {
+			return $transient;
+		}
+
+		if ( version_compare( $release['version'], RW2P_VERSION, '>' ) ) {
+			$update               = new stdClass();
+			$update->slug         = 'royal-woo2pdf';
+			$update->plugin       = RW2P_PLUGIN_BASENAME;
+			$update->new_version  = $release['version'];
+			$update->url          = 'https://github.com/' . RW2P_GITHUB_REPO;
+			$update->package      = $release['download_url'];
+			$update->requires     = '6.0';
+			$update->requires_php = '7.4';
+
+			$transient->response[ RW2P_PLUGIN_BASENAME ] = $update;
+		}
+
+		return $transient;
+	}
+
+	/**
+	 * Populate the WordPress "View version details" modal.
+	 *
+	 * @param false|object|array $result Current result.
+	 * @param string             $action API action.
+	 * @param object             $args   Request args.
+	 * @return false|object|array
+	 */
+	public static function plugin_info( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || empty( $args->slug ) || 'royal-woo2pdf' !== $args->slug ) {
+			return $result;
+		}
+
+		$release = self::get_latest_release( false );
+		if ( ! $release ) {
+			return $result;
+		}
+
+		$info                = new stdClass();
+		$info->name          = 'Royal Woo2PDF - Product Catalog & Price List for WooCommerce';
+		$info->slug          = 'royal-woo2pdf';
+		$info->version       = $release['version'];
+		$info->author        = '<a href="https://www.royaltechbd.com/">Royal Technologies</a>';
+		$info->homepage      = 'https://github.com/' . RW2P_GITHUB_REPO;
+		$info->requires      = '6.0';
+		$info->requires_php  = '7.4';
+		$info->last_updated  = $release['published_at'];
+		$info->download_link = $release['download_url'];
+		$info->sections      = array(
+			'description' => '<p>' . esc_html__( 'Free and open-source WooCommerce PDF catalog and price list generator with full Bengali font support, multiple catalog templates, color presets, permanent latest.pdf link, WP-Cron automation, and a frontend download shortcode.', 'royal-woo2pdf' ) . '</p>',
+			'changelog'   => ! empty( $release['body'] ) ? $release['body'] : '<p>' . esc_html__( 'See the GitHub Releases page for full release notes.', 'royal-woo2pdf' ) . '</p>',
+		);
+
+		return $info;
+	}
+}

@@ -1,0 +1,23 @@
+{
+    "name": "royal-technologies/royal-woo2pdf",
+    "description": "Free and open-source WooCommerce product catalog and price list PDF generator.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Royal Technologies",
+            "homepage": "https://www.royaltechbd.com/"
+        }
+    ],
+    "require": {
+        "php": ">=7.4",
+        "mpdf/mpdf": "^8.2"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "platform": {
+            "php": "7.4.33"
+        }
+    }
+}

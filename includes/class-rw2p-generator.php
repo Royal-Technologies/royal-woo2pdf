@@ -1,0 +1,1506 @@
+<?php
+/**
+ * PDF catalog generator for Royal Woo2PDF.
+ *
+ * Queries WooCommerce products in chunks, groups them by category without duplicates,
+ * supports Bengali shaping via Hind Siliguri, handles WebP conversion, renders one of
+ * four visual templates in Grid or Price List layout, and saves atomically.
+ *
+ * @package RoyalWoo2PDF
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class RW2P_Generator
+ */
+class RW2P_Generator {
+
+	/**
+	 * Chunk size for product queries.
+	 *
+	 * @var int
+	 */
+	const CHUNK_SIZE = 100;
+
+	/**
+	 * Flag to prevent recursive cron scheduling during generation.
+	 *
+	 * @var bool
+	 */
+	public static $is_generating = false;
+
+	/**
+	 * Temporary image files created during the current run.
+	 *
+	 * @var array
+	 */
+	private $temp_files = array();
+
+	/**
+	 * Resolved image path cache keyed by attachment ID.
+	 *
+	 * @var array
+	 */
+	private $image_cache = array();
+
+	/**
+	 * Settings for the current generation run.
+	 *
+	 * @var array
+	 */
+	private $settings = array();
+
+	/**
+	 * Return the estimated product count that will be included with current settings.
+	 *
+	 * @param array|null $settings Optional settings array.
+	 * @return int
+	 */
+	public static function count_included_products( $settings = null ) {
+		if ( ! rw2p_is_woocommerce_active() ) {
+			return 0;
+		}
+
+		if ( null === $settings ) {
+			$settings = RW2P_Settings::get_all();
+		}
+
+		$instance = new self();
+		$terms    = $instance->get_included_categories( $settings );
+		if ( empty( $terms ) ) {
+			return 0;
+		}
+
+		$term_ids = wp_list_pluck( $terms, 'term_id' );
+		$args     = array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => false,
+			'tax_query'      => $instance->build_base_tax_query( $settings, $term_ids ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		);
+
+		$meta_query = $instance->build_base_meta_query( $settings );
+		if ( ! empty( $meta_query ) ) {
+			$args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		}
+
+		$query = new WP_Query( $args );
+		return (int) $query->found_posts;
+	}
+
+	/**
+	 * Generate a new catalog PDF and save both dated file and latest.pdf.
+	 *
+	 * @param array|null $override_settings Optional settings override (used for testing).
+	 * @param string     $trigger           Trigger source label (manual, cron, debounce).
+	 * @return array|WP_Error Result array on success, WP_Error on failure.
+	 */
+	public static function generate( $override_settings = null, $trigger = 'manual' ) {
+		if ( ! rw2p_is_woocommerce_active() ) {
+			return new WP_Error(
+				'rw2p_wc_missing',
+				__( 'WooCommerce must be active before generating a product catalog.', 'royal-woo2pdf' )
+			);
+		}
+
+		$instance = new self();
+		return $instance->run( $override_settings, $trigger );
+	}
+
+	/**
+	 * Execute the generation pipeline.
+	 *
+	 * @param array|null $override_settings Optional settings override.
+	 * @param string     $trigger           Trigger label.
+	 * @return array|WP_Error
+	 */
+	private function run( $override_settings = null, $trigger = 'manual' ) {
+		$start_time = microtime( true );
+
+		$autoload = RW2P_PLUGIN_DIR . 'vendor/autoload.php';
+		if ( ! file_exists( $autoload ) ) {
+			return new WP_Error(
+				'rw2p_missing_vendor',
+				__( 'The bundled mPDF library (vendor/autoload.php) is missing. Please install the full release ZIP.', 'royal-woo2pdf' )
+			);
+		}
+		require_once $autoload;
+
+		if ( ! class_exists( '\Mpdf\Mpdf' ) ) {
+			return new WP_Error(
+				'rw2p_mpdf_missing',
+				__( 'Could not load the mPDF class. Please reinstall the plugin from the release ZIP.', 'royal-woo2pdf' )
+			);
+		}
+
+		$dir_check = RW2P_Storage::ensure_output_dir();
+		if ( is_wp_error( $dir_check ) ) {
+			return $dir_check;
+		}
+
+		$this->settings = is_array( $override_settings )
+			? wp_parse_args( $override_settings, RW2P_Settings::get_defaults() )
+			: RW2P_Settings::get_all();
+
+		$this->raise_limits();
+
+		self::$is_generating = true;
+		$temp_pdf_path       = '';
+
+		try {
+			$categories = $this->get_included_categories( $this->settings );
+			if ( empty( $categories ) ) {
+				return new WP_Error(
+					'rw2p_no_categories',
+					__( 'No product categories match your current category filter settings.', 'royal-woo2pdf' )
+				);
+			}
+
+			$mpdf          = $this->create_mpdf_instance();
+			$palette       = $this->build_palette();
+			$generated_at  = current_time( 'Y-m-d H:i:s' );
+			$display_date  = date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $generated_at ) );
+			$logo_path     = $this->resolve_image_path( absint( $this->settings['logo_id'] ), 'medium' );
+			$header_logo   = $this->resolve_image_path( absint( $this->settings['logo_id'] ), 'thumbnail' );
+			$layout        = ( 'list' === $this->settings['layout'] ) ? 'list' : 'grid';
+			$columns       = in_array( absint( $this->settings['grid_columns'] ), array( 2, 3, 4 ), true ) ? absint( $this->settings['grid_columns'] ) : 3;
+			$template_slug = $this->settings['catalog_template'];
+
+			$common_ctx = array(
+				'settings'      => $this->settings,
+				'palette'       => $palette,
+				'template_slug' => $template_slug,
+				'logo_path'     => $logo_path,
+				'header_logo'   => $header_logo ? $header_logo : $logo_path,
+				'display_date'  => $display_date,
+				'layout'        => $layout,
+				'columns'       => $columns,
+			);
+
+			// Build stylesheet.
+			$stylesheet = $this->build_stylesheet( $palette, $template_slug, $columns, $layout );
+			$mpdf->WriteHTML( $stylesheet, \Mpdf\HTMLParserMode::HEADER_CSS );
+
+			// Prepare running header and footer HTML.
+			$header_html = $this->render_template( 'pdf-header.php', $common_ctx );
+			$footer_html = $this->render_template( 'pdf-footer.php', $common_ctx );
+
+			// Footer appears on every page (including cover).
+			$mpdf->SetHTMLFooter( $footer_html );
+
+			// Cover page (no running header on cover).
+			if ( ! empty( $this->settings['show_cover_page'] ) ) {
+				$mpdf->SetHTMLHeader( '' );
+				$cover_html = $this->render_template( 'pdf-cover.php', $common_ctx );
+				$mpdf->WriteHTML( $cover_html, \Mpdf\HTMLParserMode::HTML_BODY );
+
+				$mpdf->SetHTMLHeader( $header_html );
+				$mpdf->AddPage( '', '', '', '', '', 10, 10, 24, 18, 6, 6 );
+			} else {
+				$mpdf->SetHTMLHeader( $header_html );
+			}
+
+			// Render products grouped by category in chunks.
+			$seen_product_ids = array();
+			$total_items      = 0;
+			$total_products   = 0;
+			$first_category   = true;
+			$cat_break        = ! empty( $this->settings['category_page_break'] );
+			$tpl_file         = ( 'list' === $layout ) ? 'pdf-list.php' : 'pdf-grid.php';
+
+			foreach ( $categories as $term ) {
+				$cat_items_rendered = 0;
+				$page               = 1;
+				$pending_items      = array();
+				$heading_written    = false;
+				$batch_index        = 0;
+
+				do {
+					$query_args = $this->build_category_query_args( $term->term_id, $this->settings, $page );
+					$query      = new WP_Query( $query_args );
+					$ids        = $query->posts;
+					$max_pages  = (int) $query->max_num_pages;
+
+					if ( empty( $ids ) ) {
+						break;
+					}
+
+					foreach ( $ids as $product_id ) {
+						$product_id = (int) $product_id;
+						if ( isset( $seen_product_ids[ $product_id ] ) ) {
+							continue;
+						}
+						$seen_product_ids[ $product_id ] = true;
+
+						$product = wc_get_product( $product_id );
+						if ( ! $product || 'publish' !== $product->get_status() ) {
+							continue;
+						}
+
+						if ( 'hidden' === $product->get_catalog_visibility() ) {
+							continue;
+						}
+
+						$items = $this->build_items_for_product( $product, $term );
+						if ( empty( $items ) ) {
+							continue;
+						}
+
+						$total_products++;
+						foreach ( $items as $item ) {
+							$pending_items[] = $item;
+							$cat_items_rendered++;
+							$total_items++;
+						}
+
+						// Flush HTML in small batches to keep mPDF memory usage low.
+						$flush_threshold = ( 'list' === $layout ) ? 20 : ( $columns * 4 );
+						if ( count( $pending_items ) >= $flush_threshold ) {
+							if ( ! $heading_written ) {
+								if ( ! $first_category && $cat_break ) {
+									$mpdf->AddPage();
+								}
+								$mpdf->WriteHTML( $this->render_category_heading( $term, $palette, $template_slug ), \Mpdf\HTMLParserMode::HTML_BODY );
+								$heading_written = true;
+								$first_category  = false;
+							}
+
+							$batch_ctx = array_merge(
+								$common_ctx,
+								array(
+									'items'      => $pending_items,
+									'category'   => $term,
+									'show_thead' => ( 0 === $batch_index ),
+								)
+							);
+							$mpdf->WriteHTML( $this->render_template( $tpl_file, $batch_ctx ), \Mpdf\HTMLParserMode::HTML_BODY );
+							$pending_items = array();
+							$batch_index++;
+						}
+					}
+
+					// Free memory between chunks.
+					wp_cache_flush_group( 'posts' );
+					$page++;
+				} while ( $page <= $max_pages );
+
+				// Flush remaining items for this category.
+				if ( ! empty( $pending_items ) ) {
+					if ( ! $heading_written ) {
+						if ( ! $first_category && $cat_break ) {
+							$mpdf->AddPage();
+						}
+						$mpdf->WriteHTML( $this->render_category_heading( $term, $palette, $template_slug ), \Mpdf\HTMLParserMode::HTML_BODY );
+						$first_category = false;
+					}
+
+					$batch_ctx = array_merge(
+						$common_ctx,
+						array(
+							'items'      => $pending_items,
+							'category'   => $term,
+							'show_thead' => ( 0 === $batch_index ),
+						)
+					);
+					$mpdf->WriteHTML( $this->render_template( $tpl_file, $batch_ctx ), \Mpdf\HTMLParserMode::HTML_BODY );
+				}
+			}
+
+			if ( 0 === $total_items ) {
+				return new WP_Error(
+					'rw2p_no_products',
+					__( 'No visible published products matched your filters. Please check your category and stock settings.', 'royal-woo2pdf' )
+				);
+			}
+
+			$page_count = (int) $mpdf->page;
+
+			// Write PDF to a temp file first so latest.pdf is never half-written.
+			$temp_pdf_path = RW2P_Storage::get_temp_dir() . 'build-' . wp_generate_password( 12, false ) . '.pdf';
+			$mpdf->Output( $temp_pdf_path, \Mpdf\Output\Destination::FILE );
+
+			$saved = RW2P_Storage::commit_pdf( $temp_pdf_path );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+
+			// Delete old dated files beyond retention limit (never deletes latest.pdf).
+			$deleted_old = RW2P_Storage::cleanup_old_files( absint( $this->settings['keep_dated_files'] ) );
+			$elapsed     = round( microtime( true ) - $start_time, 2 );
+
+			$result = array(
+				'product_count'  => $total_products,
+				'item_count'     => $total_items,
+				'page_count'     => $page_count,
+				'file_size'      => $saved['file_size'],
+				'file_size_h'    => size_format( $saved['file_size'], 2 ),
+				'elapsed'        => $elapsed,
+				'dated_filename' => $saved['dated_filename'],
+				'dated_url'      => $saved['dated_url'],
+				'latest_url'     => $saved['latest_url'],
+				'generated_at'   => $generated_at,
+				'display_date'   => $display_date,
+				'deleted_old'    => $deleted_old,
+				'trigger'        => sanitize_key( $trigger ),
+				'template'       => $template_slug,
+				'layout'         => $layout,
+			);
+
+			update_option( RW2P_LAST_META_KEY, $result, false );
+
+			return $result;
+		} catch ( \Throwable $e ) {
+			return new WP_Error(
+				'rw2p_generation_failed',
+				sprintf(
+					/* translators: %s: error message */
+					__( 'PDF generation failed: %s', 'royal-woo2pdf' ),
+					$e->getMessage()
+				)
+			);
+		} finally {
+			self::$is_generating = false;
+			RW2P_Storage::safe_unlink( $temp_pdf_path );
+			$this->cleanup_temp_images();
+		}
+	}
+
+	/**
+	 * Raise PHP execution time and memory limits when allowed by the server.
+	 *
+	 * @return void
+	 */
+	private function raise_limits() {
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		if ( function_exists( 'wp_raise_memory_limit' ) ) {
+			wp_raise_memory_limit( 'admin' );
+		}
+		$current = ini_get( 'memory_limit' );
+		if ( $current && wp_convert_hr_to_bytes( $current ) < 512 * MB_IN_BYTES ) {
+			@ini_set( 'memory_limit', '512M' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.memory_limit_Disallowed
+		}
+	}
+
+	/**
+	 * Create and configure the mPDF instance with Hind Siliguri Bengali font.
+	 *
+	 * @return \Mpdf\Mpdf
+	 * @throws \Mpdf\MpdfException On mPDF initialization error.
+	 */
+	private function create_mpdf_instance() {
+		$default_config = ( new \Mpdf\Config\ConfigVariables() )->getDefaults();
+		$font_dirs      = $default_config['fontDir'];
+
+		$default_font_config = ( new \Mpdf\Config\FontVariables() )->getDefaults();
+		$font_data           = $default_font_config['fontdata'];
+
+		$custom_font_dir = RW2P_PLUGIN_DIR . 'assets/fonts';
+		if ( is_dir( $custom_font_dir ) ) {
+			$font_dirs[] = $custom_font_dir;
+		}
+
+		$font_data['hindsiliguri'] = array(
+			'R'      => 'HindSiliguri-Regular.ttf',
+			'B'      => 'HindSiliguri-Bold.ttf',
+			'useOTL' => 0xFF,
+		);
+
+		$is_landscape = ( 'landscape' === $this->settings['paper'] );
+		$format       = $is_landscape ? 'A4-L' : 'A4';
+		$has_cover    = ! empty( $this->settings['show_cover_page'] );
+
+		$temp_dir = RW2P_Storage::get_temp_dir() . 'mpdf';
+		if ( ! is_dir( $temp_dir ) ) {
+			wp_mkdir_p( $temp_dir );
+		}
+
+		$mpdf = new \Mpdf\Mpdf(
+			array(
+				'mode'              => 'utf-8',
+				'format'            => $format,
+				'margin_left'       => 10,
+				'margin_right'      => 10,
+				'margin_top'        => $has_cover ? 12 : 24,
+				'margin_bottom'     => 18,
+				'margin_header'     => 6,
+				'margin_footer'     => 6,
+				'fontDir'           => $font_dirs,
+				'fontdata'          => $font_data,
+				'default_font'      => 'hindsiliguri',
+				'autoScriptToLang'  => false,
+				'autoLangToFont'    => false,
+				'tempDir'           => $temp_dir,
+				'default_font_size' => 9,
+				'useSubstitutions'  => true,
+				'simpleTables'      => true,
+				'packTableData'     => true,
+				'shrink_tables_to_fit' => 1,
+			)
+		);
+
+		$shop_name     = ! empty( $this->settings['shop_name'] ) ? $this->settings['shop_name'] : get_bloginfo( 'name' );
+		$catalog_title = ! empty( $this->settings['catalog_title'] ) ? $this->settings['catalog_title'] : __( 'Product Catalog & Price List', 'royal-woo2pdf' );
+
+		$mpdf->SetTitle( $shop_name . ' - ' . $catalog_title );
+		$mpdf->SetAuthor( $shop_name );
+		$mpdf->SetCreator( 'Royal Woo2PDF' );
+		$mpdf->SetDisplayMode( 'fullpage' );
+
+		// Adjust top margin after cover page so running header fits cleanly.
+		if ( $has_cover ) {
+			$mpdf->defHeaderByName( 'blank', array() );
+		}
+
+		return $mpdf;
+	}
+
+	/**
+	 * Build derived color palette from primary and accent settings.
+	 *
+	 * @return array
+	 */
+	private function build_palette() {
+		$primary = ! empty( $this->settings['primary_color'] ) ? $this->settings['primary_color'] : '#14532d';
+		$accent  = ! empty( $this->settings['accent_color'] ) ? $this->settings['accent_color'] : '#d97706';
+
+		return array(
+			'primary'       => $primary,
+			'primary_soft'  => RW2P_Settings::tint_hex( $primary, 0.90 ),
+			'primary_pale'  => RW2P_Settings::tint_hex( $primary, 0.95 ),
+			'primary_mid'   => RW2P_Settings::tint_hex( $primary, 0.72 ),
+			'accent'        => $accent,
+			'accent_soft'   => RW2P_Settings::tint_hex( $accent, 0.88 ),
+			'text'          => '#1e293b',
+			'muted'         => '#64748b',
+			'border'        => '#e2e8f0',
+			'surface'       => '#f8fafc',
+			'danger'        => '#b91c1c',
+			'danger_soft'   => '#fef2f2',
+			'success'       => '#047857',
+			'success_soft'  => '#ecfdf5',
+		);
+	}
+
+	/**
+	 * Return ordered array of WP_Term objects for included product categories.
+	 *
+	 * @param array $settings Settings array.
+	 * @return WP_Term[]
+	 */
+	private function get_included_categories( $settings ) {
+		$all_terms = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'hide_empty' => true,
+				'orderby'    => 'name',
+				'order'      => 'ASC',
+			)
+		);
+
+		if ( is_wp_error( $all_terms ) || empty( $all_terms ) ) {
+			return array();
+		}
+
+		// Sort by WooCommerce category display order meta, then name.
+		usort(
+			$all_terms,
+			static function ( $a, $b ) {
+				$order_a = (int) get_term_meta( $a->term_id, 'order', true );
+				$order_b = (int) get_term_meta( $b->term_id, 'order', true );
+				if ( $order_a !== $order_b ) {
+					return $order_a - $order_b;
+				}
+				return strcasecmp( $a->name, $b->name );
+			}
+		);
+
+		$selected      = ! empty( $settings['selected_categories'] ) && is_array( $settings['selected_categories'] )
+			? array_map( 'absint', $settings['selected_categories'] )
+			: array();
+		$mode          = ( 'exclude' === $settings['category_mode'] ) ? 'exclude' : 'include';
+		$include_child = ! empty( $settings['include_child_categories'] );
+
+		// Build expanded set of term IDs if child categories are enabled.
+		$expanded = array();
+		foreach ( $selected as $term_id ) {
+			$expanded[ $term_id ] = true;
+			if ( $include_child ) {
+				$children = get_term_children( $term_id, 'product_cat' );
+				if ( ! is_wp_error( $children ) ) {
+					foreach ( $children as $child_id ) {
+						$expanded[ (int) $child_id ] = true;
+					}
+				}
+			}
+		}
+
+		if ( 'include' === $mode ) {
+			// Empty selection in include mode means include all categories.
+			if ( empty( $selected ) ) {
+				return $all_terms;
+			}
+			return array_values(
+				array_filter(
+					$all_terms,
+					static function ( $term ) use ( $expanded ) {
+						return isset( $expanded[ (int) $term->term_id ] );
+					}
+				)
+			);
+		}
+
+		// Exclude mode.
+		if ( empty( $selected ) ) {
+			return $all_terms;
+		}
+		return array_values(
+			array_filter(
+				$all_terms,
+				static function ( $term ) use ( $expanded ) {
+					return ! isset( $expanded[ (int) $term->term_id ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Build base tax_query for product selection.
+	 *
+	 * @param array $settings Settings array.
+	 * @param int[] $term_ids Category term IDs.
+	 * @return array
+	 */
+	private function build_base_tax_query( $settings, $term_ids ) {
+		$tax_query = array(
+			'relation' => 'AND',
+			array(
+				'taxonomy'         => 'product_cat',
+				'field'            => 'term_id',
+				'terms'            => array_map( 'absint', $term_ids ),
+				'operator'         => 'IN',
+				'include_children' => false,
+			),
+			array(
+				'taxonomy' => 'product_visibility',
+				'field'    => 'name',
+				'terms'    => array( 'exclude-from-catalog' ),
+				'operator' => 'NOT IN',
+			),
+		);
+
+		return $tax_query;
+	}
+
+	/**
+	 * Build base meta_query for stock filtering.
+	 *
+	 * @param array $settings Settings array.
+	 * @return array
+	 */
+	private function build_base_meta_query( $settings ) {
+		$meta_query = array();
+
+		if ( ! empty( $settings['in_stock_only'] ) ) {
+			$meta_query[] = array(
+				'key'     => '_stock_status',
+				'value'   => 'instock',
+				'compare' => '=',
+			);
+		}
+
+		return $meta_query;
+	}
+
+	/**
+	 * Build WP_Query arguments for a single category chunk.
+	 *
+	 * @param int   $term_id  Category term ID.
+	 * @param array $settings Settings array.
+	 * @param int   $page     1-indexed page number.
+	 * @return array
+	 */
+	private function build_category_query_args( $term_id, $settings, $page ) {
+		$args = array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => self::CHUNK_SIZE,
+			'paged'          => $page,
+			'fields'         => 'ids',
+			'tax_query'      => $this->build_base_tax_query( $settings, array( $term_id ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		);
+
+		$meta_query = $this->build_base_meta_query( $settings );
+		if ( ! empty( $meta_query ) ) {
+			$args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		}
+
+		switch ( $settings['sort_by'] ) {
+			case 'cat_price_asc':
+				$args['meta_key'] = '_price'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				$args['orderby']  = array(
+					'meta_value_num' => 'ASC',
+					'title'          => 'ASC',
+				);
+				break;
+
+			case 'cat_price_desc':
+				$args['meta_key'] = '_price'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				$args['orderby']  = array(
+					'meta_value_num' => 'DESC',
+					'title'          => 'ASC',
+				);
+				break;
+
+			case 'menu_order':
+				$args['orderby'] = array(
+					'menu_order' => 'ASC',
+					'title'      => 'ASC',
+				);
+				break;
+
+			case 'newest':
+				$args['orderby'] = 'date';
+				$args['order']   = 'DESC';
+				break;
+
+			case 'cat_name':
+			default:
+				$args['orderby'] = 'title';
+				$args['order']   = 'ASC';
+				break;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Build renderable item array(s) for a product (expanding variations when enabled).
+	 *
+	 * @param WC_Product $product Product object.
+	 * @param WP_Term    $term    Owning category term.
+	 * @return array
+	 */
+	private function build_items_for_product( $product, $term ) {
+		$items      = array();
+		$expand     = ! empty( $this->settings['expand_variations'] );
+		$parent_url = get_permalink( $product->get_id() );
+
+		if ( $expand && $product->is_type( 'variable' ) ) {
+			$children = $product->get_children();
+			foreach ( $children as $child_id ) {
+				$variation = wc_get_product( $child_id );
+				if ( ! $variation || 'publish' !== $variation->get_status() ) {
+					continue;
+				}
+				if ( ! empty( $this->settings['in_stock_only'] ) && ! $variation->is_in_stock() ) {
+					continue;
+				}
+
+				$attr_summary = $this->format_variation_attributes( $variation );
+				$name         = $product->get_name();
+				if ( $attr_summary !== '' ) {
+					$name .= ' - ' . $attr_summary;
+				}
+
+				$image_id = $variation->get_image_id();
+				if ( ! $image_id ) {
+					$image_id = $product->get_image_id();
+				}
+
+				$sku = $variation->get_sku();
+				if ( '' === $sku ) {
+					$sku = $product->get_sku();
+				}
+
+				$short_desc = $variation->get_description();
+				if ( '' === $short_desc ) {
+					$short_desc = $product->get_short_description();
+				}
+
+				$items[] = $this->format_item_data(
+					$variation,
+					$name,
+					$sku,
+					$image_id,
+					$short_desc,
+					$term->name,
+					$variation->get_permalink() ? $variation->get_permalink() : $parent_url
+				);
+			}
+
+			if ( ! empty( $items ) ) {
+				return $items;
+			}
+		}
+
+		$items[] = $this->format_item_data(
+			$product,
+			$product->get_name(),
+			$product->get_sku(),
+			$product->get_image_id(),
+			$product->get_short_description(),
+			$term->name,
+			$parent_url
+		);
+
+		return $items;
+	}
+
+	/**
+	 * Format a single product or variation into a normalized template array.
+	 *
+	 * @param WC_Product $product    Product or variation object.
+	 * @param string     $name       Display name.
+	 * @param string     $sku        SKU string.
+	 * @param int        $image_id   Attachment ID.
+	 * @param string     $short_desc Raw short description.
+	 * @param string     $cat_name   Category name.
+	 * @param string     $url        Product permalink.
+	 * @return array
+	 */
+	private function format_item_data( $product, $name, $sku, $image_id, $short_desc, $cat_name, $url ) {
+		$price_info = $this->build_price_info( $product );
+
+		$clean_desc = wp_strip_all_tags( strip_shortcodes( (string) $short_desc ) );
+		$clean_desc = preg_replace( '/\s+/u', ' ', trim( $clean_desc ) );
+		if ( mb_strlen( $clean_desc, 'UTF-8' ) > 110 ) {
+			$clean_desc = mb_substr( $clean_desc, 0, 107, 'UTF-8' ) . '...';
+		}
+
+		$image_path = '';
+		if ( ! empty( $this->settings['show_image'] ) && $image_id ) {
+			$image_path = $this->resolve_image_path( absint( $image_id ), 'medium' );
+		}
+
+		return array(
+			'name'         => $name,
+			'sku'          => $sku,
+			'image_path'   => $image_path,
+			'short_desc'   => $clean_desc,
+			'category'     => $cat_name,
+			'url'          => $url,
+			'in_stock'     => $product->is_in_stock(),
+			'price_text'   => $price_info['price_text'],
+			'regular_text' => $price_info['regular_text'],
+			'is_on_sale'   => $price_info['is_on_sale'],
+			'discount_pct' => $price_info['discount_pct'],
+			'call_price'   => $price_info['call_price'],
+		);
+	}
+
+	/**
+	 * Build plain-text price details using WooCommerce currency formatting.
+	 *
+	 * @param WC_Product $product Product or variation object.
+	 * @return array
+	 */
+	private function build_price_info( $product ) {
+		$result = array(
+			'price_text'   => __( 'Call for price', 'royal-woo2pdf' ),
+			'regular_text' => '',
+			'is_on_sale'   => false,
+			'discount_pct' => 0,
+			'call_price'   => true,
+		);
+
+		if ( $product->is_type( 'variable' ) ) {
+			$min_price = $product->get_variation_price( 'min', true );
+			$max_price = $product->get_variation_price( 'max', true );
+
+			if ( '' === $min_price && '' === $max_price ) {
+				return $result;
+			}
+
+			$min_val = (float) $min_price;
+			$max_val = (float) $max_price;
+
+			$result['call_price'] = false;
+			if ( $min_val === $max_val ) {
+				$result['price_text'] = $this->format_plain_price( $min_val );
+			} else {
+				$result['price_text'] = $this->format_plain_price( $min_val ) . ' - ' . $this->format_plain_price( $max_val );
+			}
+
+			// Compute max discount across variable children if on sale.
+			if ( $product->is_on_sale() && ! empty( $this->settings['show_discount_badge'] ) ) {
+				$max_pct = 0;
+				$prices  = $product->get_variation_prices( true );
+				if ( ! empty( $prices['regular_price'] ) && ! empty( $prices['sale_price'] ) ) {
+					foreach ( $prices['regular_price'] as $vid => $reg ) {
+						$sale = isset( $prices['sale_price'][ $vid ] ) ? (float) $prices['sale_price'][ $vid ] : 0;
+						$reg  = (float) $reg;
+						if ( $reg > 0 && $sale > 0 && $sale < $reg ) {
+							$pct = (int) round( ( ( $reg - $sale ) / $reg ) * 100 );
+							if ( $pct > $max_pct ) {
+								$max_pct = $pct;
+							}
+						}
+					}
+				}
+				$result['discount_pct'] = $max_pct;
+				$result['is_on_sale']   = $max_pct > 0;
+			}
+
+			return $result;
+		}
+
+		$raw_price   = $product->get_price();
+		$raw_regular = $product->get_regular_price();
+		$raw_sale    = $product->get_sale_price();
+
+		if ( '' === $raw_price || null === $raw_price ) {
+			return $result;
+		}
+
+		$price_val   = (float) $raw_price;
+		$regular_val = ( '' !== $raw_regular ) ? (float) $raw_regular : 0.0;
+		$sale_val    = ( '' !== $raw_sale ) ? (float) $raw_sale : 0.0;
+
+		$result['call_price'] = false;
+		$result['price_text'] = $this->format_plain_price( wc_get_price_to_display( $product, array( 'price' => $price_val ) ) );
+
+		if ( $product->is_on_sale() && $regular_val > 0 && $sale_val > 0 && $sale_val < $regular_val ) {
+			$result['is_on_sale']   = true;
+			$result['regular_text'] = $this->format_plain_price( wc_get_price_to_display( $product, array( 'price' => $regular_val ) ) );
+			$result['discount_pct'] = (int) round( ( ( $regular_val - $sale_val ) / $regular_val ) * 100 );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Format a numeric price using WooCommerce formatting, stripping HTML tags and decoding entities.
+	 *
+	 * @param float $amount Price amount.
+	 * @return string
+	 */
+	private function format_plain_price( $amount ) {
+		$html = wc_price( $amount );
+		$text = wp_strip_all_tags( $html );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		// Replace non-breaking spaces with normal spaces so PDF wrapping stays clean.
+		$text = str_replace( array( "\xC2\xA0", '&nbsp;' ), ' ', $text );
+		return trim( preg_replace( '/\s+/u', ' ', $text ) );
+	}
+
+	/**
+	 * Format variation attributes into a concise human-readable string.
+	 *
+	 * @param WC_Product_Variation $variation Variation object.
+	 * @return string
+	 */
+	private function format_variation_attributes( $variation ) {
+		$attrs = $variation->get_variation_attributes();
+		if ( empty( $attrs ) ) {
+			return '';
+		}
+
+		$parts = array();
+		foreach ( $attrs as $tax_key => $value ) {
+			if ( '' === $value ) {
+				continue;
+			}
+			$taxonomy = str_replace( 'attribute_', '', $tax_key );
+			if ( taxonomy_exists( $taxonomy ) ) {
+				$term = get_term_by( 'slug', $value, $taxonomy );
+				if ( $term && ! is_wp_error( $term ) ) {
+					$parts[] = $term->name;
+					continue;
+				}
+			}
+			$parts[] = ucfirst( str_replace( array( '-', '_' ), ' ', $value ) );
+		}
+
+		return implode( ' / ', $parts );
+	}
+
+	/**
+	 * Resolve a local filesystem image path for an attachment (medium size preferred).
+	 *
+	 * Converts WebP images to JPEG temp files so mPDF embeds them reliably.
+	 * Never returns remote URLs.
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $size          Preferred image size.
+	 * @return string Local file path or empty string.
+	 */
+	private function resolve_image_path( $attachment_id, $size = 'medium' ) {
+		$attachment_id = absint( $attachment_id );
+		if ( 0 === $attachment_id ) {
+			return '';
+		}
+
+		$cache_key = $attachment_id . ':' . $size;
+		if ( isset( $this->image_cache[ $cache_key ] ) ) {
+			return $this->image_cache[ $cache_key ];
+		}
+
+		$full_file = get_attached_file( $attachment_id );
+		if ( ! $full_file || ! is_file( $full_file ) ) {
+			$this->image_cache[ $cache_key ] = '';
+			return '';
+		}
+
+		$chosen_path = $full_file;
+		$inter       = image_get_intermediate_size( $attachment_id, $size );
+		if ( is_array( $inter ) && ! empty( $inter['file'] ) ) {
+			$candidate = trailingslashit( dirname( $full_file ) ) . $inter['file'];
+			if ( is_file( $candidate ) && is_readable( $candidate ) ) {
+				$chosen_path = $candidate;
+			}
+		}
+
+		$ext = strtolower( pathinfo( $chosen_path, PATHINFO_EXTENSION ) );
+		if ( 'webp' === $ext ) {
+			$converted = $this->convert_webp_to_jpeg( $chosen_path );
+			if ( $converted ) {
+				$chosen_path = $converted;
+			} else {
+				$this->image_cache[ $cache_key ] = '';
+				return '';
+			}
+		}
+
+		$allowed_exts = array( 'jpg', 'jpeg', 'png', 'gif' );
+		$final_ext    = strtolower( pathinfo( $chosen_path, PATHINFO_EXTENSION ) );
+		if ( ! in_array( $final_ext, $allowed_exts, true ) ) {
+			$this->image_cache[ $cache_key ] = '';
+			return '';
+		}
+
+		$normalized                      = wp_normalize_path( $chosen_path );
+		$this->image_cache[ $cache_key ] = $normalized;
+		return $normalized;
+	}
+
+	/**
+	 * Convert a WebP file to a temporary JPEG file with a white background.
+	 *
+	 * @param string $webp_path Local WebP file path.
+	 * @return string Temporary JPEG path on success, empty string on failure.
+	 */
+	private function convert_webp_to_jpeg( $webp_path ) {
+		if ( ! is_file( $webp_path ) ) {
+			return '';
+		}
+
+		$target = RW2P_Storage::get_temp_dir() . 'webp-' . md5( $webp_path . filemtime( $webp_path ) ) . '.jpg';
+		if ( is_file( $target ) && filesize( $target ) > 0 ) {
+			return $target;
+		}
+
+		// Try GD first for speed and white-background flattening.
+		if ( function_exists( 'imagecreatefromwebp' ) && function_exists( 'imagejpeg' ) ) {
+			$im = @imagecreatefromwebp( $webp_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( $im ) {
+				$w      = imagesx( $im );
+				$h      = imagesy( $im );
+				$canvas = imagecreatetruecolor( $w, $h );
+				$white  = imagecolorallocate( $canvas, 255, 255, 255 );
+				imagefilledrectangle( $canvas, 0, 0, $w, $h, $white );
+				imagecopy( $canvas, $im, 0, 0, 0, 0, $w, $h );
+				$ok = @imagejpeg( $canvas, $target, 84 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				imagedestroy( $canvas );
+				imagedestroy( $im );
+				if ( $ok && is_file( $target ) ) {
+					$this->temp_files[] = $target;
+					return $target;
+				}
+			}
+		}
+
+		// Fallback to WordPress image editor (supports Imagick).
+		$editor = wp_get_image_editor( $webp_path );
+		if ( ! is_wp_error( $editor ) ) {
+			$editor->set_quality( 84 );
+			$saved = $editor->save( $target, 'image/jpeg' );
+			if ( ! is_wp_error( $saved ) && ! empty( $saved['path'] ) && is_file( $saved['path'] ) ) {
+				$this->temp_files[] = $saved['path'];
+				return $saved['path'];
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Remove all temporary converted image files created during generation.
+	 *
+	 * @return void
+	 */
+	private function cleanup_temp_images() {
+		foreach ( $this->temp_files as $path ) {
+			RW2P_Storage::safe_unlink( $path );
+		}
+		$this->temp_files = array();
+	}
+
+	/**
+	 * Render a PHP template file inside templates/.
+	 *
+	 * @param string $template_file Template filename.
+	 * @param array  $context       Variables extracted for template scope.
+	 * @return string
+	 */
+	private function render_template( $template_file, $context ) {
+		$path = RW2P_PLUGIN_DIR . 'templates/' . $template_file;
+		if ( ! is_file( $path ) ) {
+			return '';
+		}
+
+		ob_start();
+		extract( $context, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
+		include $path;
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render a category heading block matching the active catalog template.
+	 *
+	 * @param WP_Term $term          Category term.
+	 * @param array   $palette       Color palette array.
+	 * @param string  $template_slug Template slug.
+	 * @return string
+	 */
+	private function render_category_heading( $term, $palette, $template_slug ) {
+		$name  = esc_html( $term->name );
+		$count = sprintf(
+			/* translators: %d: number of products in category */
+			_n( '%d product', '%d products', (int) $term->count, 'royal-woo2pdf' ),
+			(int) $term->count
+		);
+		$count_html = '<span class="rw2p-cat-count">' . esc_html( $count ) . '</span>';
+
+		switch ( $template_slug ) {
+			case 'modern':
+				return '<div class="rw2p-cat-heading rw2p-cat-modern"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . ';">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+
+			case 'minimal':
+				return '<div class="rw2p-cat-heading rw2p-cat-minimal"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . '; padding-left:0;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['muted'] ) . '; padding-right:0;">' . $count_html . '</td></tr></table></div>';
+
+			case 'bold':
+				return '<div class="rw2p-cat-heading rw2p-cat-bold"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+
+			case 'classic':
+			default:
+				return '<div class="rw2p-cat-heading rw2p-cat-classic"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:#ffffff;">' . $count_html . '</td></tr></table></div>';
+		}
+	}
+
+	/**
+	 * Build PDF stylesheet tailored to template, colors, layout, and columns.
+	 *
+	 * @param array  $palette       Derived colors.
+	 * @param string $template_slug Template slug.
+	 * @param int    $columns       Grid column count (2, 3, or 4).
+	 * @param string $layout        Layout (grid or list).
+	 * @return string
+	 */
+	private function build_stylesheet( $palette, $template_slug, $columns, $layout ) {
+		$p     = $palette['primary'];
+		$psoft = $palette['primary_soft'];
+		$ppale = $palette['primary_pale'];
+		$pmid  = $palette['primary_mid'];
+		$a     = $palette['accent'];
+		$asoft = $palette['accent_soft'];
+		$text  = $palette['text'];
+		$muted = $palette['muted'];
+		$brd   = $palette['border'];
+		$surf  = $palette['surface'];
+		$dng   = $palette['danger'];
+		$dngs  = $palette['danger_soft'];
+		$ok    = $palette['success'];
+		$oks   = $palette['success_soft'];
+
+		$img_height = ( 4 === $columns ) ? '95px' : ( ( 2 === $columns ) ? '145px' : '115px' );
+		if ( 'landscape' === $this->settings['paper'] ) {
+			$img_height = ( 4 === $columns ) ? '105px' : '125px';
+		}
+
+		$css = "
+		body {
+			font-family: hindsiliguri, sans-serif;
+			font-size: 9pt;
+			color: {$text};
+			line-height: 1.38;
+		}
+		a {
+			color: inherit;
+			text-decoration: none;
+		}
+		.rw2p-header-table {
+			width: 100%;
+			border-bottom: 2px solid {$p};
+			padding-bottom: 5px;
+		}
+		.rw2p-header-shop {
+			font-size: 11.5pt;
+			font-weight: bold;
+			color: {$p};
+			line-height: 1.2;
+		}
+		.rw2p-header-meta {
+			font-size: 7.5pt;
+			color: {$muted};
+			line-height: 1.3;
+		}
+		.rw2p-header-logo {
+			max-height: 28px;
+			max-width: 110px;
+		}
+		.rw2p-footer-table {
+			width: 100%;
+			border-top: 1px solid {$brd};
+			padding-top: 4px;
+			font-size: 7.2pt;
+			color: {$muted};
+		}
+		.rw2p-footer-note {
+			font-size: 6.8pt;
+			color: {$muted};
+		}
+		.rw2p-footer-page {
+			font-size: 7.5pt;
+			font-weight: bold;
+			color: {$p};
+		}
+
+		/* Category headings */
+		.rw2p-cat-heading {
+			margin-top: 12px;
+			margin-bottom: 7px;
+			page-break-after: avoid;
+		}
+		.rw2p-cat-title-cell {
+			font-size: 11.5pt;
+			font-weight: bold;
+			padding: 6px 10px;
+		}
+		.rw2p-cat-count-cell {
+			padding: 6px 10px;
+			font-size: 7.5pt;
+			width: 90px;
+		}
+		.rw2p-cat-classic {
+			background-color: {$p};
+			color: #ffffff;
+		}
+		.rw2p-cat-classic .rw2p-cat-count {
+			color: #ffffff;
+		}
+		.rw2p-cat-modern {
+			background-color: {$psoft};
+			border-left: 4px solid {$p};
+			border-bottom: 1px solid {$pmid};
+			color: {$p};
+		}
+		.rw2p-cat-modern .rw2p-cat-count {
+			color: {$a};
+			font-weight: bold;
+		}
+		.rw2p-cat-minimal {
+			background-color: #ffffff;
+			border-bottom: 2px solid {$p};
+			color: {$text};
+		}
+		.rw2p-cat-minimal .rw2p-cat-title-cell {
+			padding-left: 0;
+			font-size: 12pt;
+			color: {$p};
+		}
+		.rw2p-cat-minimal .rw2p-cat-count-cell {
+			padding-right: 0;
+			color: {$muted};
+		}
+		.rw2p-cat-bold {
+			background-color: #0f172a;
+			border-left: 6px solid {$a};
+			color: #ffffff;
+		}
+		.rw2p-cat-bold .rw2p-cat-count {
+			color: {$a};
+			font-weight: bold;
+		}
+
+		/* Grid layout */
+		.rw2p-grid-table {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+			table-layout: fixed;
+		}
+		.rw2p-grid-cell {
+			vertical-align: top;
+			padding: 4px;
+		}
+		.rw2p-card {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+			background-color: #ffffff;
+		}
+		.rw2p-tpl-classic .rw2p-card {
+			border: 1px solid {$brd};
+		}
+		.rw2p-tpl-modern .rw2p-card {
+			border: 1px solid {$pmid};
+			background-color: {$ppale};
+		}
+		.rw2p-tpl-minimal .rw2p-card {
+			border: 0;
+			border-bottom: 1px solid {$brd};
+			background-color: #ffffff;
+		}
+		.rw2p-tpl-bold .rw2p-card {
+			border: 1px solid #cbd5e1;
+			border-top: 3px solid {$p};
+			background-color: #ffffff;
+		}
+		.rw2p-card-img-cell {
+			text-align: center;
+			vertical-align: middle;
+			height: {$img_height};
+			background-color: #ffffff;
+			padding: 6px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.rw2p-card-img {
+			max-height: {$img_height};
+			max-width: 100%;
+		}
+		.rw2p-placeholder-box {
+			border: 1px dashed #cbd5e1;
+			background-color: {$surf};
+			color: #94a3b8;
+			font-size: 7.5pt;
+			text-align: center;
+			padding: 24px 6px;
+		}
+		.rw2p-placeholder-sm {
+			border: 1px dashed #cbd5e1;
+			background-color: {$surf};
+			color: #94a3b8;
+			font-size: 6pt;
+			text-align: center;
+			padding: 10px 2px;
+		}
+		.rw2p-card-body {
+			padding: 6px 7px 5px 7px;
+			vertical-align: top;
+		}
+		.rw2p-badge-row {
+			margin-bottom: 3px;
+			font-size: 6.8pt;
+		}
+		.rw2p-badge-discount {
+			background-color: {$a};
+			color: #ffffff;
+			font-weight: bold;
+			font-size: 6.8pt;
+			padding: 1px 4px;
+		}
+		.rw2p-badge-out {
+			background-color: {$dngs};
+			color: {$dng};
+			border: 1px solid #fecaca;
+			font-weight: bold;
+			font-size: 6.6pt;
+			padding: 1px 4px;
+		}
+		.rw2p-badge-in {
+			background-color: {$oks};
+			color: {$ok};
+			font-size: 6.6pt;
+			padding: 1px 4px;
+		}
+		.rw2p-prod-cat {
+			font-size: 6.8pt;
+			color: {$muted};
+			margin-bottom: 2px;
+		}
+		.rw2p-prod-name {
+			font-size: 8.6pt;
+			font-weight: bold;
+			color: {$text};
+			line-height: 1.3;
+			margin-bottom: 2px;
+		}
+		.rw2p-prod-sku {
+			font-size: 7pt;
+			color: {$muted};
+			margin-bottom: 2px;
+		}
+		.rw2p-prod-desc {
+			font-size: 7.2pt;
+			color: #475569;
+			line-height: 1.3;
+			margin-bottom: 4px;
+		}
+		.rw2p-price-box {
+			padding: 5px 7px 6px 7px;
+			border-top: 1px solid #f1f5f9;
+			vertical-align: middle;
+		}
+		.rw2p-tpl-modern .rw2p-price-box {
+			background-color: #ffffff;
+			border-top: 1px solid {$pmid};
+			padding: 5px 7px 6px 7px;
+		}
+		.rw2p-tpl-bold .rw2p-price-box {
+			background-color: {$psoft};
+			border-top: 1px solid {$pmid};
+			padding: 5px 7px 6px 7px;
+		}
+		.rw2p-price-sale {
+			font-size: 9.6pt;
+			font-weight: bold;
+			color: {$p};
+		}
+		.rw2p-price-regular {
+			font-size: 7.5pt;
+			color: #94a3b8;
+			text-decoration: line-through;
+		}
+		.rw2p-price-call {
+			font-size: 8pt;
+			font-weight: bold;
+			color: {$a};
+		}
+
+		/* List layout */
+		.rw2p-list-table {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+		}
+		.rw2p-list-table th {
+			background-color: {$psoft};
+			color: {$p};
+			font-size: 7.6pt;
+			font-weight: bold;
+			text-align: left;
+			padding: 5px 6px;
+			border-bottom: 1.5px solid {$p};
+		}
+		.rw2p-tpl-bold .rw2p-list-table th {
+			background-color: {$p};
+			color: #ffffff;
+			border-bottom: 2px solid {$a};
+		}
+		.rw2p-tpl-minimal .rw2p-list-table th {
+			background-color: #ffffff;
+			border-bottom: 1px solid {$p};
+			color: {$p};
+		}
+		.rw2p-list-table td {
+			padding: 5px 6px;
+			border-bottom: 1px solid {$brd};
+			vertical-align: middle;
+			font-size: 8.2pt;
+		}
+		.rw2p-list-zebra {
+			background-color: {$surf};
+		}
+		.rw2p-list-img {
+			max-height: 36px;
+			max-width: 36px;
+		}
+
+		/* Cover page */
+		.rw2p-cover-wrap {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+		}
+		.rw2p-cover-top-bar {
+			background-color: {$p};
+			color: #ffffff;
+			padding: 18px 24px;
+		}
+		.rw2p-cover-accent-strip {
+			background-color: {$a};
+			height: 6px;
+			font-size: 1pt;
+		}
+		.rw2p-cover-logo {
+			max-height: 110px;
+			max-width: 240px;
+		}
+		.rw2p-cover-shop {
+			font-size: 24pt;
+			font-weight: bold;
+			color: {$p};
+			line-height: 1.25;
+		}
+		.rw2p-cover-tagline {
+			font-size: 11.5pt;
+			color: {$muted};
+			margin-top: 4px;
+		}
+		.rw2p-cover-title-box {
+			background-color: {$psoft};
+			border-left: 5px solid {$a};
+			padding: 16px 20px;
+			margin-top: 24px;
+			margin-bottom: 24px;
+		}
+		.rw2p-cover-title {
+			font-size: 20pt;
+			font-weight: bold;
+			color: {$text};
+			line-height: 1.25;
+		}
+		.rw2p-cover-date {
+			font-size: 10pt;
+			color: {$p};
+			font-weight: bold;
+			margin-top: 6px;
+		}
+		.rw2p-cover-contact {
+			background-color: {$surf};
+			border: 1px solid {$brd};
+			padding: 14px 18px;
+			font-size: 9.5pt;
+			line-height: 1.65;
+		}
+		.rw2p-cover-bold-hero {
+			background-color: #0f172a;
+			color: #ffffff;
+			padding: 36px 28px;
+			border-bottom: 6px solid {$a};
+		}
+		.rw2p-cover-bold-shop {
+			font-size: 26pt;
+			font-weight: bold;
+			color: #ffffff;
+			line-height: 1.25;
+		}
+		.rw2p-cover-bold-tagline {
+			font-size: 11.5pt;
+			color: #cbd5e1;
+		}
+		.rw2p-cover-modern-band {
+			background-color: {$psoft};
+			border: 1px solid {$pmid};
+			padding: 28px 24px;
+		}
+		.rw2p-cover-minimal-box {
+			border-top: 3px solid {$p};
+			border-bottom: 1px solid {$brd};
+			padding: 32px 0;
+		}
+		";
+
+		// Slight spacing tweak for landscape vs portrait list columns.
+		if ( 'list' === $layout ) {
+			$css .= "\n.rw2p-list-table td { padding: 4.5px 6px; }\n";
+		}
+
+		return $css;
+	}
+}
