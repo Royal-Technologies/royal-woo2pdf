@@ -117,6 +117,44 @@ class RW2P_Updater {
 	}
 
 	/**
+	 * Build local plugin icon URLs for WordPress Updates / Plugin Info UI.
+	 *
+	 * @return array
+	 */
+	public static function get_icons() {
+		$icons = array();
+		if ( file_exists( RW2P_PLUGIN_DIR . 'assets/images/icon-128x128.png' ) ) {
+			$icons['1x'] = RW2P_PLUGIN_URL . 'assets/images/icon-128x128.png';
+		}
+		if ( file_exists( RW2P_PLUGIN_DIR . 'assets/images/icon-256x256.png' ) ) {
+			$icons['2x'] = RW2P_PLUGIN_URL . 'assets/images/icon-256x256.png';
+		}
+		if ( empty( $icons['1x'] ) && ! empty( $icons['2x'] ) ) {
+			$icons['1x'] = $icons['2x'];
+		}
+		return $icons;
+	}
+
+	/**
+	 * Build local plugin banner URLs for WordPress "View version details" modal.
+	 *
+	 * @return array
+	 */
+	public static function get_banners() {
+		$banners = array();
+		if ( file_exists( RW2P_PLUGIN_DIR . 'assets/images/banner-772x250.png' ) ) {
+			$banners['low'] = RW2P_PLUGIN_URL . 'assets/images/banner-772x250.png';
+		}
+		if ( file_exists( RW2P_PLUGIN_DIR . 'assets/images/banner-1544x500.png' ) ) {
+			$banners['high'] = RW2P_PLUGIN_URL . 'assets/images/banner-1544x500.png';
+		}
+		if ( empty( $banners['low'] ) && ! empty( $banners['high'] ) ) {
+			$banners['low'] = $banners['high'];
+		}
+		return $banners;
+	}
+
+	/**
 	 * Inject update object into WordPress update_plugins transient when a newer release exists.
 	 *
 	 * @param object $transient Update plugins transient.
@@ -141,6 +179,15 @@ class RW2P_Updater {
 			$update->package      = $release['download_url'];
 			$update->requires     = '6.0';
 			$update->requires_php = '7.4';
+
+			$icons   = self::get_icons();
+			$banners = self::get_banners();
+			if ( ! empty( $icons ) ) {
+				$update->icons = $icons;
+			}
+			if ( ! empty( $banners ) ) {
+				$update->banners = $banners;
+			}
 
 			$transient->response[ RW2P_PLUGIN_BASENAME ] = $update;
 		}
@@ -176,6 +223,15 @@ class RW2P_Updater {
 		$info->requires_php  = '7.4';
 		$info->last_updated  = $release['published_at'];
 		$info->download_link = $release['download_url'];
+		$icons   = self::get_icons();
+		$banners = self::get_banners();
+		if ( ! empty( $icons ) ) {
+			$info->icons = $icons;
+		}
+		if ( ! empty( $banners ) ) {
+			$info->banners = $banners;
+		}
+
 		$info->sections      = array(
 			'description' => '<p>' . esc_html__( 'Free and open-source WooCommerce PDF catalog and price list generator with full Bengali font support, multiple catalog templates, color presets, permanent latest.pdf link, WP-Cron automation, and a frontend download shortcode.', 'royal-woo2pdf' ) . '</p>',
 			'changelog'   => ! empty( $release['body'] ) ? $release['body'] : '<p>' . esc_html__( 'See the GitHub Releases page for full release notes.', 'royal-woo2pdf' ) . '</p>',

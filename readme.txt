@@ -4,7 +4,7 @@ Tags: woocommerce, pdf, catalog, price list, product catalog
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 26.12.23
+Stable tag: 26.12.23.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,19 +16,26 @@ Royal Woo2PDF turns your WooCommerce product catalog into a printable, shareable
 
 = Key Features =
 
-* One-click PDF generation using bundled mPDF.
+* One-click server-side PDF generation using bundled mPDF (no external PDF API).
 * Full Bengali typography via bundled Hind Siliguri (OFL) with OpenType shaping.
 * Four catalog templates: Classic Store, Modern Soft, Minimal Clean, and Bold Tech.
-* Primary and Accent color pickers with one-click palette presets.
+* Primary and Accent color pickers with six one-click palette presets.
 * Grid (2, 3, or 4 columns) and compact Price List layouts on A4 Portrait or Landscape.
 * Category include/exclude filters with optional child categories and duplicate prevention.
-* Optional variation expansion, sale strikethrough prices, discount badges, stock badges, and "Call for price" handling.
-* Chunked product queries (100 per batch) and automatic WebP-to-JPEG conversion for large stores.
-* Atomic saving to a dated archive file (`catalog-YYYY-MM-DD-HHMMSS.pdf`) plus a permanent `latest.pdf` link.
+* Custom category ordering with drag-and-drop, Up/Down move buttons, and Reset Order.
+* Shop branding with Media Library logo picker, contact info, custom title, cover page, and category page breaks.
+* Sorting by name, price (low/high), menu order, or newest first, plus toggleable fields for Grid and Price List.
+* Optional variation expansion, sale strikethrough prices, discount badges, stock badges, in-stock-only filter, and "Call for price" handling.
+* Chunked product queries (100 per batch), local image loading, and automatic WebP-to-JPEG conversion for large stores.
+* Atomic saving to a dated archive file (`catalog-YYYY-MM-DD-HHMMSS.pdf`) plus a protected permanent `latest.pdf` link.
 * Shortcode `[royal_woo2pdf_download]` with lightweight CSS and zero jQuery on the frontend.
 * WP-Cron daily/weekly auto-generation, 5-minute debounced product-change regeneration, and old file cleanup.
-* Built-in GitHub Releases update checker (12-hour transient cache, silent fallback).
+* Instant client-side admin tabs (Generate, Settings, Files, Help, Changelog, About) with no page reload.
+* AJAX settings save with read-only/disabled button state and self-contained 1.5-second SweetAlert success popup.
+* Built-in GitHub Releases update checker (12-hour transient cache, local plugin icons and banners, silent fallback).
+* About tab featuring Royal Technologies (royaltechbd.com) company details, services, products, and contact info.
 * WooCommerce HPOS and Cart/Checkout Blocks compatibility declared.
+* Translation ready (`languages/royal-woo2pdf.pot`) and clean uninstall preserving generated PDFs.
 
 == Installation ==
 
@@ -62,6 +69,10 @@ No. It appears only once under the first matching category in category order.
 5. Files archive manager.
 
 == Changelog ==
+
+= 26.12.23.1 =
+* Feature: Added custom category ordering in Settings with drag-and-drop, Up/Down move buttons, and Reset Order.
+* Improvement: Saved custom category order applies to PDF generation in both Include and Exclude modes, and newly added categories fall back to WooCommerce order and name.
 
 = 26.12.23 =
 * Feature: Initial free and open-source release of Royal Woo2PDF.

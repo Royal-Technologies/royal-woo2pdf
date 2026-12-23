@@ -6,19 +6,44 @@ Generate printable PDF product catalogs and price lists directly from your WooCo
 
 ## Features
 
-- **One-Click Catalog Generation:** Click **Generate Catalog** to build a print-ready PDF using bundled mPDF (no external PDF service).
-- **Full Bengali Typography Support:** Bundles OFL-licensed Hind Siliguri with OpenType shaping (`useOTL`) so Bengali shop names, addresses, and product titles render accurately.
-- **Four Visual Templates:** Choose between **Classic Store**, **Modern Soft**, **Minimal Clean**, and **Bold Tech** in Settings, each with matching cover pages, category headers, and product card styling.
-- **Custom Colors & Presets:** Pick your Primary and Accent colors with the WordPress color picker, or apply one-click palettes (Royal Emerald, Deep Navy, Slate Tech, Crimson Retail, Royal Violet, Ocean Teal).
-- **Grid & Price List Layouts:** Render product cards in 2, 3, or 4 columns, or compact tabular Price List rows with thumbnails on A4 Portrait or A4 Landscape.
-- **Flexible Category Filtering:** Include only selected categories or exclude selected categories, with optional child-category inclusion. Products in multiple included categories appear only once (under the first matching category) to prevent duplicates.
-- **Variable Products & Sale Pricing:** Optionally expand variable products into individual rows/cards per variation, or display min-max price ranges. Supports WooCommerce currency formatting, sale price with regular price strikethrough, discount percentage badges, Stock Out badges, and "Call for price" for unpriced items.
-- **Chunked Queries & WebP Support:** Queries products in chunks of 100 and converts WebP images to JPEG temp files so stores with 500+ products generate reliably without remote image requests.
-- **Atomic File Saving & Permanent Link:** Saves every build to a temp file first, verifies PDF integrity, writes a dated archive (`catalog-YYYY-MM-DD-HHMMSS.pdf`), and atomically replaces `latest.pdf` so your shared link never breaks.
-- **Download Shortcode:** Place `[royal_woo2pdf_download]` anywhere on your site. Lightweight bundled CSS using your primary color and zero jQuery dependency on the frontend.
-- **Automation & Cleanup:** Optional Daily/Weekly WP-Cron scheduling, 5-minute debounced regeneration after product/stock/price changes, and automatic cleanup that keeps the newest N dated archives while never deleting `latest.pdf`.
-- **Built-In GitHub Updates:** Checks public GitHub Releases for `Royal-Technologies/royal-woo2pdf` at most once every 12 hours (cached in a transient). No token, no tracking, and silent failure if offline.
+### PDF Generation & Typography
+- **One-Click Server-Side PDF Generation:** Click **Generate Catalog** to build a print-ready PDF using bundled **mPDF** with zero external PDF API or SaaS dependency.
+- **Full Bengali Typography Support:** Bundles OFL-licensed **Hind Siliguri** (`Regular` & `Bold`) inside `assets/fonts/` with OpenType shaping (`useOTL`) so Bengali shop names, addresses, product names, and descriptions render accurately.
+- **Chunked Queries & Large-Store Reliability:** Queries WooCommerce products in batches of 100 (`RW2P_Generator::CHUNK_SIZE`) so stores with hundreds of products generate reliably.
+- **Local Image Handling & WebP Conversion:** Always loads product images from local disk paths (never remote URLs) and automatically converts WebP images to JPEG temp files cleaned up in `finally`.
+
+### Design, Branding & Templates
+- **Four Visual Templates:** Choose between **Classic Store**, **Modern Soft**, **Minimal Clean**, and **Bold Tech**, each with coordinated cover pages, category headers, and product card styling.
+- **Custom Colors & One-Click Presets:** Configure Primary and Accent colors via the WordPress color picker or apply 6 curated palettes (**Royal Emerald**, **Deep Navy**, **Slate Tech**, **Crimson Retail**, **Royal Violet**, **Ocean Teal**).
+- **Grid & Price List Layouts:** Switch between **Grid (2, 3, or 4 columns)** image cards and compact **Price List (Rows)** with thumbnails on **A4 Portrait** or **A4 Landscape**.
+- **Complete Shop Branding:** Add shop logo (Media Library picker), shop name, tagline, phone, WhatsApp, email, website, address, custom catalog title, and footer note.
+- **Page & Layout Controls:** Optional cover page, page break per category, and generated date stamp in header/footer.
+
+### Filtering, Sorting & Product Display
+- **Include or Exclude Categories:** Include only selected categories (empty = all) or exclude selected categories, with optional child-category inclusion.
+- **Custom Category Ordering:** Reorder product categories with drag-and-drop handles, Up/Down move buttons, and Reset Order. Newly added categories fall back cleanly to WooCommerce order and name.
+- **Automatic Deduplication:** Products assigned to multiple included categories appear only once (under the first matching category in order).
+- **Sorting Options:** Sort products inside each category by Name (A-Z), Price (Low to High), Price (High to Low), Menu Order, or Newest First.
+- **Variable Products & Pricing Rules:** Optionally expand variable products into individual rows/cards per variation, or display min-max price ranges. Supports WooCommerce currency formatting, sale price with regular price strikethrough, discount percentage badges, Stock Out badges, in-stock-only filtering, and "Call for price" for unpriced items.
+- **Toggleable Card/Row Fields:** Show or hide product image, SKU, category label (Grid/List separately), short description (Grid/List separately), stock status, sale price, and discount badge.
+
+### Storage, Sharing & Automation
+- **Atomic File Saving & Permanent Link:** Writes every build to a temp file first, verifies PDF integrity (`%PDF-` header and file size), archives a dated copy (`catalog-YYYY-MM-DD-HHMMSS.pdf`), and atomically replaces `latest.pdf` so shared Facebook, WhatsApp, and website links never break.
+- **Files Archive Manager:** Download, copy link, and safely delete older dated archives while keeping `latest.pdf` strictly protected against deletion and path traversal.
+- **Download Shortcode:** Place `[royal_woo2pdf_download]` anywhere on your site. Uses lightweight bundled CSS matching your primary color and zero jQuery on the frontend.
+- **WP-Cron Automation & Auto-Cleanup:** Optional Daily or Weekly scheduled generation at your chosen site time, 5-minute debounced automatic regeneration after product/price/stock changes, and automatic retention cleanup (keep newest N dated files, or `0` to keep all).
+
+### Modern Admin Experience & Updates
+- **Instant Client-Side Tabs:** All admin tabs (**Generate**, **Settings**, **Files**, **Help**, **Changelog**, **About**) switch immediately on click without full page reloads, updating the animated gradient header theme and browser URL via `history.replaceState`.
+- **AJAX Save with SweetAlert Popups:** Saving settings locks the **Save Settings** button as read-only/disabled with a spinner while saving, updates live summary KPI cards, and shows a self-contained **1.5-second** animated SweetAlert success popup (zero external CDN). Delete confirmations use the same modal.
+- **Built-In GitHub Releases Updater:** Checks public GitHub Releases for `Royal-Technologies/royal-woo2pdf` at most once every 12 hours (cached in a transient) with manual "Check for Updates", local bundled plugin icons (`128x128`, `256x256`), and banners (`772x250`, `1544x500`).
+- **About Royal Technologies Tab:** Includes company overview, services, software products, website link, and contact details for [Royal Technologies](https://www.royaltechbd.com/).
+
+### Compatibility & Security
 - **WooCommerce HPOS & Blocks Compatible:** Declares compatibility with High-Performance Order Storage (`custom_order_tables`) and Cart/Checkout Blocks.
+- **WordPress Security Standards:** Capability (`manage_woocommerce` / `manage_options`) and nonce checks on every form and AJAX handler, strict input sanitization, output escaping, and strict dated-filename validation on deletion.
+- **Clean Uninstall:** Removes saved options, transients, and scheduled cron events while preserving `wp-content/uploads/royal-woo2pdf/` so shared links stay online.
+- **Translation Ready:** Includes `languages/royal-woo2pdf.pot` using the `royal-woo2pdf` text domain.
 
 ## Screenshots
 
@@ -93,6 +118,10 @@ These features are planned for future releases and are not included in v26.12.23
 - Password-protected wholesale catalog
 
 ## Changelog
+
+### [26.12.23.1] - 2026-12-23
+- Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order.
+- Applied custom category order during PDF generation for both Include and Exclude modes, with automatic fallback to WooCommerce order and name for newly added categories.
 
 ### [26.12.23] - 2026-12-23
 - Initial free and open-source release of Royal Woo2PDF.

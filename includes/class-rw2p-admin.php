@@ -35,6 +35,7 @@ class RW2P_Admin {
 
 		// AJAX actions (capability + nonce verified in every handler).
 		add_action( 'wp_ajax_rw2p_generate_catalog', array( __CLASS__, 'ajax_generate' ) );
+		add_action( 'wp_ajax_rw2p_save_settings', array( __CLASS__, 'ajax_save_settings' ) );
 		add_action( 'wp_ajax_rw2p_delete_file', array( __CLASS__, 'ajax_delete_file' ) );
 		add_action( 'wp_ajax_rw2p_check_update', array( __CLASS__, 'ajax_check_update' ) );
 	}
@@ -99,44 +100,83 @@ class RW2P_Admin {
 		wp_enqueue_script(
 			'rw2p-admin',
 			RW2P_PLUGIN_URL . 'assets/js/admin.js',
-			array( 'jquery', 'wp-color-picker' ),
+			array( 'jquery', 'jquery-ui-sortable', 'wp-color-picker' ),
 			RW2P_VERSION,
 			true
 		);
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$settings_updated = isset( $_GET['settings-updated'] ) && 'true' === sanitize_key( wp_unslash( $_GET['settings-updated'] ) );
 
 		wp_localize_script(
 			'rw2p-admin',
 			'rw2pAdmin',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'rw2p_admin_nonce' ),
-				'i18n'    => array(
-					'generating'      => __( 'Generating your PDF catalog... Please wait.', 'royal-woo2pdf' ),
-					'generateDone'    => __( 'Catalog generated successfully!', 'royal-woo2pdf' ),
-					'generateFailed'  => __( 'Generation failed. Please try again.', 'royal-woo2pdf' ),
-					'copied'          => __( 'Copied!', 'royal-woo2pdf' ),
-					'copyFail'        => __( 'Could not copy automatically. Please select and copy manually.', 'royal-woo2pdf' ),
-					'confirmDelete'   => __( 'Delete this dated catalog PDF? latest.pdf will not be affected.', 'royal-woo2pdf' ),
-					'deleting'        => __( 'Deleting...', 'royal-woo2pdf' ),
-					'deleteFailed'    => __( 'Could not delete the file.', 'royal-woo2pdf' ),
-					'chooseLogo'      => __( 'Select Shop Logo', 'royal-woo2pdf' ),
-					'useLogo'         => __( 'Use This Logo', 'royal-woo2pdf' ),
-					'checkingUpdate'  => __( 'Checking GitHub Releases...', 'royal-woo2pdf' ),
-					'upToDate'        => __( 'You are running the latest version.', 'royal-woo2pdf' ),
-					'updateAvailable' => __( 'A new version is available:', 'royal-woo2pdf' ),
-					'checkFailed'     => __( 'Could not reach GitHub right now. Please try again later.', 'royal-woo2pdf' ),
-					'download'        => __( 'Download', 'royal-woo2pdf' ),
-					'copyLink'        => __( 'Copy Link', 'royal-woo2pdf' ),
-					'productsLabel'   => __( 'Products', 'royal-woo2pdf' ),
-					'pagesLabel'      => __( 'Pages', 'royal-woo2pdf' ),
-					'sizeLabel'       => __( 'File Size', 'royal-woo2pdf' ),
-					'timeLabel'       => __( 'Time', 'royal-woo2pdf' ),
-					'latestFile'      => __( 'Permanent Link (latest.pdf)', 'royal-woo2pdf' ),
-					'datedFile'       => __( 'Dated Archive File', 'royal-woo2pdf' ),
-					'seconds'         => __( 's', 'royal-woo2pdf' ),
-					'viewRelease'     => __( 'View Release on GitHub', 'royal-woo2pdf' ),
+				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
+				'nonce'           => wp_create_nonce( 'rw2p_admin_nonce' ),
+				'pageUrl'         => admin_url( 'admin.php?page=' . self::PAGE_SLUG ),
+				'activeTab'       => self::get_active_tab(),
+				'settingsUpdated' => $settings_updated,
+				'tabThemes'       => self::get_tab_themes(),
+				'i18n'            => array(
+					'generating'        => __( 'Generating your PDF catalog... Please wait.', 'royal-woo2pdf' ),
+					'generateDone'      => __( 'Catalog generated successfully!', 'royal-woo2pdf' ),
+					'generateFailed'    => __( 'Generation failed. Please try again.', 'royal-woo2pdf' ),
+					'saving'            => __( 'Saving...', 'royal-woo2pdf' ),
+					'saveSettings'      => __( 'Save Settings', 'royal-woo2pdf' ),
+					'settingsSaved'     => __( 'Settings Saved!', 'royal-woo2pdf' ),
+					'settingsSavedDesc' => __( 'Your catalog settings have been updated.', 'royal-woo2pdf' ),
+					'saveFailed'        => __( 'Could not save settings. Please try again.', 'royal-woo2pdf' ),
+					'copied'            => __( 'Copied!', 'royal-woo2pdf' ),
+					'copyFail'          => __( 'Could not copy automatically. Please select and copy manually.', 'royal-woo2pdf' ),
+					'confirmDelete'     => __( 'Delete this dated catalog PDF? latest.pdf will not be affected.', 'royal-woo2pdf' ),
+					'deleteTitle'       => __( 'Delete Catalog File?', 'royal-woo2pdf' ),
+					'deleteBtn'         => __( 'Delete', 'royal-woo2pdf' ),
+					'deletedTitle'      => __( 'Deleted!', 'royal-woo2pdf' ),
+					'deletedDesc'       => __( 'The dated catalog PDF has been removed.', 'royal-woo2pdf' ),
+					'deleting'          => __( 'Deleting...', 'royal-woo2pdf' ),
+					'deleteFailed'      => __( 'Could not delete the file.', 'royal-woo2pdf' ),
+					'errorTitle'        => __( 'Error', 'royal-woo2pdf' ),
+					'ok'                => __( 'OK', 'royal-woo2pdf' ),
+					'cancel'            => __( 'Cancel', 'royal-woo2pdf' ),
+					'filesTabLabel'     => __( 'Files', 'royal-woo2pdf' ),
+					'chooseLogo'        => __( 'Select Shop Logo', 'royal-woo2pdf' ),
+					'useLogo'           => __( 'Use This Logo', 'royal-woo2pdf' ),
+					'checkingUpdate'    => __( 'Checking GitHub Releases...', 'royal-woo2pdf' ),
+					'upToDate'          => __( 'You are running the latest version.', 'royal-woo2pdf' ),
+					'updateAvailable'   => __( 'A new version is available:', 'royal-woo2pdf' ),
+					'checkFailed'       => __( 'Could not reach GitHub right now. Please try again later.', 'royal-woo2pdf' ),
+					'download'          => __( 'Download', 'royal-woo2pdf' ),
+					'copyLink'          => __( 'Copy Link', 'royal-woo2pdf' ),
+					'productsLabel'     => __( 'Products', 'royal-woo2pdf' ),
+					'pagesLabel'        => __( 'Pages', 'royal-woo2pdf' ),
+					'sizeLabel'         => __( 'File Size', 'royal-woo2pdf' ),
+					'timeLabel'         => __( 'Time', 'royal-woo2pdf' ),
+					'latestFile'        => __( 'Permanent Link (latest.pdf)', 'royal-woo2pdf' ),
+					'datedFile'         => __( 'Dated Archive File', 'royal-woo2pdf' ),
+					'seconds'           => __( 's', 'royal-woo2pdf' ),
+					'viewRelease'       => __( 'View Release on GitHub', 'royal-woo2pdf' ),
+					'noLogo'            => __( 'No logo selected', 'royal-woo2pdf' ),
+					'customOrder'       => __( 'Custom order', 'royal-woo2pdf' ),
+					'defaultOrder'      => __( 'Default order', 'royal-woo2pdf' ),
 				),
 			)
+		);
+	}
+
+	/**
+	 * Return mapping of tab slugs to header theme CSS classes.
+	 *
+	 * @return array
+	 */
+	private static function get_tab_themes() {
+		return array(
+			'generate'  => 'rw2p-theme-emerald',
+			'settings'  => 'rw2p-theme-royal',
+			'files'     => 'rw2p-theme-ocean',
+			'help'      => 'rw2p-theme-violet',
+			'changelog' => 'rw2p-theme-dark',
+			'about'     => 'rw2p-theme-teal',
 		);
 	}
 
@@ -148,7 +188,7 @@ class RW2P_Admin {
 	private static function get_active_tab() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'generate';
-		$allowed = array( 'generate', 'settings', 'files', 'help', 'changelog' );
+		$allowed = array( 'generate', 'settings', 'files', 'help', 'changelog', 'about' );
 		return in_array( $tab, $allowed, true ) ? $tab : 'generate';
 	}
 
@@ -166,13 +206,7 @@ class RW2P_Admin {
 		$settings   = RW2P_Settings::get_all();
 		$wc_active  = rw2p_is_woocommerce_active();
 
-		$tab_themes = array(
-			'generate'  => 'rw2p-theme-emerald',
-			'settings'  => 'rw2p-theme-royal',
-			'files'     => 'rw2p-theme-ocean',
-			'help'      => 'rw2p-theme-violet',
-			'changelog' => 'rw2p-theme-dark',
-		);
+		$tab_themes  = self::get_tab_themes();
 		$theme_class = isset( $tab_themes[ $active_tab ] ) ? $tab_themes[ $active_tab ] : 'rw2p-theme-emerald';
 		$latest_url  = RW2P_Storage::get_latest_url();
 		$last_meta   = get_option( RW2P_LAST_META_KEY, array() );
@@ -193,12 +227,16 @@ class RW2P_Admin {
 				<div class="rw2p-header-inner">
 					<div class="rw2p-header-left">
 						<div class="rw2p-header-logo" aria-hidden="true">
-							<span class="dashicons dashicons-media-document"></span>
+							<?php if ( file_exists( RW2P_PLUGIN_DIR . 'assets/images/icon-128x128.png' ) ) : ?>
+								<img src="<?php echo esc_url( RW2P_PLUGIN_URL . 'assets/images/icon-128x128.png' ); ?>" alt="" width="56" height="56" />
+							<?php else : ?>
+								<span class="dashicons dashicons-media-document"></span>
+							<?php endif; ?>
 						</div>
 						<div>
 							<div class="rw2p-header-title-row">
 								<h1><?php esc_html_e( 'Royal Woo2PDF', 'royal-woo2pdf' ); ?></h1>
-								<a class="rw2p-ver-pill" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=changelog' ) ); ?>">
+								<a class="rw2p-ver-pill rw2p-js-tab-link" data-tab-target="changelog" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=changelog' ) ); ?>">
 									<?php echo esc_html( 'v' . RW2P_VERSION ); ?>
 								</a>
 								<span class="rw2p-free-pill"><?php esc_html_e( 'Free & Open Source', 'royal-woo2pdf' ); ?></span>
@@ -223,7 +261,7 @@ class RW2P_Admin {
 			</div>
 
 			<!-- Navigation Tabs -->
-			<nav class="rw2p-tabs" aria-label="<?php esc_attr_e( 'Royal Woo2PDF navigation', 'royal-woo2pdf' ); ?>">
+			<nav class="rw2p-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Royal Woo2PDF navigation', 'royal-woo2pdf' ); ?>">
 				<?php
 				$tabs = array(
 					'generate'  => array(
@@ -250,51 +288,61 @@ class RW2P_Admin {
 						'label' => __( 'Changelog', 'royal-woo2pdf' ),
 						'icon'  => 'dashicons-backup',
 					),
+					'about'     => array(
+						'label' => __( 'About', 'royal-woo2pdf' ),
+						'icon'  => 'dashicons-building',
+					),
 				);
 
 				foreach ( $tabs as $slug => $info ) {
-					$url   = admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=' . $slug );
-					$class = ( $active_tab === $slug ) ? 'rw2p-tab rw2p-tab-active' : 'rw2p-tab';
+					$url       = admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=' . $slug );
+					$is_active = ( $active_tab === $slug );
+					$class     = $is_active ? 'rw2p-tab rw2p-tab-active' : 'rw2p-tab';
 					printf(
-						'<a class="%1$s" href="%2$s"><span class="dashicons %3$s"></span><span>%4$s</span></a>',
+						'<a class="%1$s" role="tab" id="rw2p-tab-btn-%5$s" aria-controls="rw2p-panel-%5$s" aria-selected="%6$s" data-tab-target="%5$s" href="%2$s"><span class="dashicons %3$s"></span><span class="rw2p-tab-label">%4$s</span></a>',
 						esc_attr( $class ),
 						esc_url( $url ),
 						esc_attr( $info['icon'] ),
-						esc_html( $info['label'] )
+						esc_html( $info['label'] ),
+						esc_attr( $slug ),
+						$is_active ? 'true' : 'false'
 					);
 				}
 				?>
 			</nav>
 
 			<div class="rw2p-tab-body">
-				<?php
-				if ( 'settings' === $active_tab ) {
-					self::render_settings_tab( $settings );
-				} elseif ( 'files' === $active_tab ) {
-					self::render_files_tab( $files, $dated_count, $settings );
-				} elseif ( 'help' === $active_tab ) {
-					self::render_help_tab( $latest_url );
-				} elseif ( 'changelog' === $active_tab ) {
-					self::render_changelog_tab();
-				} else {
-					self::render_generate_tab( $settings, $wc_active, $last_meta, $latest_url );
-				}
-				?>
+				<div class="rw2p-tab-panel" id="rw2p-panel-generate" role="tabpanel" aria-labelledby="rw2p-tab-btn-generate" data-tab="generate" <?php echo 'generate' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_generate_tab( $settings, $wc_active, $last_meta, $latest_url ); ?>
+				</div>
+				<div class="rw2p-tab-panel" id="rw2p-panel-settings" role="tabpanel" aria-labelledby="rw2p-tab-btn-settings" data-tab="settings" <?php echo 'settings' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_settings_tab( $settings ); ?>
+				</div>
+				<div class="rw2p-tab-panel" id="rw2p-panel-files" role="tabpanel" aria-labelledby="rw2p-tab-btn-files" data-tab="files" <?php echo 'files' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_files_tab( $files, $dated_count, $settings ); ?>
+				</div>
+				<div class="rw2p-tab-panel" id="rw2p-panel-help" role="tabpanel" aria-labelledby="rw2p-tab-btn-help" data-tab="help" <?php echo 'help' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_help_tab( $latest_url ); ?>
+				</div>
+				<div class="rw2p-tab-panel" id="rw2p-panel-changelog" role="tabpanel" aria-labelledby="rw2p-tab-btn-changelog" data-tab="changelog" <?php echo 'changelog' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_changelog_tab(); ?>
+				</div>
+				<div class="rw2p-tab-panel" id="rw2p-panel-about" role="tabpanel" aria-labelledby="rw2p-tab-btn-about" data-tab="about" <?php echo 'about' !== $active_tab ? 'hidden' : ''; ?>>
+					<?php self::render_about_tab(); ?>
+				</div>
 			</div>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Render the Generate tab.
+	 * Build summary labels for the Generate KPI cards and Files header.
 	 *
-	 * @param array  $settings   Current settings.
-	 * @param bool   $wc_active  Whether WooCommerce is active.
-	 * @param array  $last_meta  Last generation result metadata.
-	 * @param string $latest_url Permanent latest.pdf URL.
-	 * @return void
+	 * @param array $settings  Settings array.
+	 * @param bool  $wc_active Whether WooCommerce is active.
+	 * @return array
 	 */
-	private static function render_generate_tab( $settings, $wc_active, $last_meta, $latest_url ) {
+	private static function build_summary_data( $settings, $wc_active ) {
 		$templates     = RW2P_Settings::get_templates();
 		$tpl_label     = isset( $templates[ $settings['catalog_template'] ]['label'] ) ? $templates[ $settings['catalog_template'] ]['label'] : ucfirst( $settings['catalog_template'] );
 		$layout_label  = ( 'list' === $settings['layout'] )
@@ -307,29 +355,86 @@ class RW2P_Admin {
 			: ( empty( $settings['selected_categories'] ) ? __( 'All categories', 'royal-woo2pdf' ) : sprintf( __( 'Include %d selected', 'royal-woo2pdf' ), count( $settings['selected_categories'] ) ) );
 
 		$product_count = $wc_active ? RW2P_Generator::count_included_products( $settings ) : 0;
-		$has_latest    = RW2P_Storage::latest_exists();
 		$next_runs     = RW2P_Cron::get_next_runs();
+
+		return array(
+			'product_count'    => $product_count,
+			'product_count_h'  => number_format_i18n( $product_count ),
+			'cat_mode_text'    => $cat_mode_text,
+			'tpl_layout_text'  => $tpl_label . ' / ' . $layout_label,
+			'paper_label'      => $paper_label,
+			'primary_color'    => $settings['primary_color'],
+			'accent_color'     => $settings['accent_color'],
+			'keep_dated_files' => absint( $settings['keep_dated_files'] ),
+			'next_scheduled'   => ! empty( $next_runs['scheduled'] )
+				? sprintf(
+					/* translators: %s: next scheduled run date/time */
+					__( 'Next auto-generation: %s', 'royal-woo2pdf' ),
+					wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next_runs['scheduled'] )
+				)
+				: '',
+			'next_debounced'   => ! empty( $next_runs['debounced'] )
+				? sprintf(
+					/* translators: %s: next debounced run date/time */
+					__( 'Pending regeneration after product changes: %s', 'royal-woo2pdf' ),
+					wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next_runs['debounced'] )
+				)
+				: '',
+		);
+	}
+
+	/**
+	 * Build the Files keep-limit description text.
+	 *
+	 * @param int $dated_count Number of dated archive files.
+	 * @param int $keep        Keep limit (0 = keep all).
+	 * @return string
+	 */
+	private static function get_files_keep_text( $dated_count, $keep ) {
+		if ( $keep > 0 ) {
+			return sprintf(
+				/* translators: 1: dated count, 2: keep limit */
+				__( 'Showing %1$d dated archive(s). Auto-cleanup keeps the newest %2$d dated file(s). latest.pdf is never deleted.', 'royal-woo2pdf' ),
+				absint( $dated_count ),
+				absint( $keep )
+			);
+		}
+		return __( 'Auto-cleanup is disabled (keeping all dated files). latest.pdf is never deleted.', 'royal-woo2pdf' );
+	}
+
+	/**
+	 * Render the Generate tab.
+	 *
+	 * @param array  $settings   Current settings.
+	 * @param bool   $wc_active  Whether WooCommerce is active.
+	 * @param array  $last_meta  Last generation result metadata.
+	 * @param string $latest_url Permanent latest.pdf URL.
+	 * @return void
+	 */
+	private static function render_generate_tab( $settings, $wc_active, $last_meta, $latest_url ) {
+		$summary    = self::build_summary_data( $settings, $wc_active );
+		$has_latest = RW2P_Storage::latest_exists();
 		?>
 		<div class="rw2p-kpi-grid">
 			<div class="rw2p-kpi-card">
 				<span class="rw2p-kpi-icon rw2p-kpi-emerald"><span class="dashicons dashicons-products"></span></span>
 				<div>
 					<div class="rw2p-kpi-label"><?php esc_html_e( 'Products Included', 'royal-woo2pdf' ); ?></div>
-					<div class="rw2p-kpi-val"><?php echo esc_html( number_format_i18n( $product_count ) ); ?></div>
+					<div class="rw2p-kpi-val" id="rw2p-kpi-products"><?php echo esc_html( $summary['product_count_h'] ); ?></div>
 				</div>
 			</div>
 			<div class="rw2p-kpi-card">
 				<span class="rw2p-kpi-icon rw2p-kpi-royal"><span class="dashicons dashicons-category"></span></span>
 				<div>
 					<div class="rw2p-kpi-label"><?php esc_html_e( 'Category Mode', 'royal-woo2pdf' ); ?></div>
-					<div class="rw2p-kpi-val rw2p-kpi-val-sm"><?php echo esc_html( $cat_mode_text ); ?></div>
+					<div class="rw2p-kpi-val rw2p-kpi-val-sm" id="rw2p-kpi-cat-mode"><?php echo esc_html( $summary['cat_mode_text'] ); ?></div>
 				</div>
 			</div>
 			<div class="rw2p-kpi-card">
 				<span class="rw2p-kpi-icon rw2p-kpi-violet"><span class="dashicons dashicons-art"></span></span>
 				<div>
 					<div class="rw2p-kpi-label"><?php esc_html_e( 'Template & Layout', 'royal-woo2pdf' ); ?></div>
-					<div class="rw2p-kpi-val rw2p-kpi-val-sm"><?php echo esc_html( $tpl_label . ' / ' . $layout_label ); ?></div>
+					<div class="rw2p-kpi-val rw2p-kpi-val-sm" id="rw2p-kpi-tpl-layout"><?php echo esc_html( $summary['tpl_layout_text'] ); ?></div>
 				</div>
 			</div>
 			<div class="rw2p-kpi-card">
@@ -337,9 +442,9 @@ class RW2P_Admin {
 				<div>
 					<div class="rw2p-kpi-label"><?php esc_html_e( 'Paper & Colors', 'royal-woo2pdf' ); ?></div>
 					<div class="rw2p-kpi-val rw2p-kpi-val-sm rw2p-swatch-inline">
-						<span><?php echo esc_html( $paper_label ); ?></span>
-						<span class="rw2p-mini-dot" style="background:<?php echo esc_attr( $settings['primary_color'] ); ?>" title="<?php esc_attr_e( 'Primary Color', 'royal-woo2pdf' ); ?>"></span>
-						<span class="rw2p-mini-dot" style="background:<?php echo esc_attr( $settings['accent_color'] ); ?>" title="<?php esc_attr_e( 'Accent Color', 'royal-woo2pdf' ); ?>"></span>
+						<span id="rw2p-kpi-paper"><?php echo esc_html( $summary['paper_label'] ); ?></span>
+						<span class="rw2p-mini-dot" id="rw2p-kpi-primary-dot" style="background:<?php echo esc_attr( $summary['primary_color'] ); ?>" title="<?php esc_attr_e( 'Primary Color', 'royal-woo2pdf' ); ?>"></span>
+						<span class="rw2p-mini-dot" id="rw2p-kpi-accent-dot" style="background:<?php echo esc_attr( $summary['accent_color'] ); ?>" title="<?php esc_attr_e( 'Accent Color', 'royal-woo2pdf' ); ?>"></span>
 					</div>
 				</div>
 			</div>
@@ -356,35 +461,19 @@ class RW2P_Admin {
 						<span class="dashicons dashicons-pdf"></span>
 						<span><?php esc_html_e( 'Generate Catalog', 'royal-woo2pdf' ); ?></span>
 					</button>
-					<a class="rw2p-btn rw2p-btn-ghost" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=settings' ) ); ?>">
+					<a class="rw2p-btn rw2p-btn-ghost rw2p-js-tab-link" data-tab-target="settings" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=settings' ) ); ?>">
 						<span class="dashicons dashicons-admin-appearance"></span>
 						<?php esc_html_e( 'Customize Template & Colors', 'royal-woo2pdf' ); ?>
 					</a>
 				</div>
-				<?php if ( ! empty( $next_runs['scheduled'] ) ) : ?>
-					<p class="rw2p-cron-hint">
-						<span class="dashicons dashicons-clock"></span>
-						<?php
-						printf(
-							/* translators: %s: next scheduled run date/time */
-							esc_html__( 'Next auto-generation: %s', 'royal-woo2pdf' ),
-							esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next_runs['scheduled'] ) )
-						);
-						?>
-					</p>
-				<?php endif; ?>
-				<?php if ( ! empty( $next_runs['debounced'] ) ) : ?>
-					<p class="rw2p-cron-hint">
-						<span class="dashicons dashicons-update"></span>
-						<?php
-						printf(
-							/* translators: %s: next debounced run date/time */
-							esc_html__( 'Pending regeneration after product changes: %s', 'royal-woo2pdf' ),
-							esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next_runs['debounced'] ) )
-						);
-						?>
-					</p>
-				<?php endif; ?>
+				<p class="rw2p-cron-hint" id="rw2p-cron-scheduled" <?php echo empty( $summary['next_scheduled'] ) ? 'hidden' : ''; ?>>
+					<span class="dashicons dashicons-clock"></span>
+					<span class="rw2p-cron-hint-text"><?php echo esc_html( $summary['next_scheduled'] ); ?></span>
+				</p>
+				<p class="rw2p-cron-hint" id="rw2p-cron-debounced" <?php echo empty( $summary['next_debounced'] ) ? 'hidden' : ''; ?>>
+					<span class="dashicons dashicons-update"></span>
+					<span class="rw2p-cron-hint-text"><?php echo esc_html( $summary['next_debounced'] ); ?></span>
+				</p>
 			</div>
 
 			<div id="rw2p-progress-box" class="rw2p-progress-box" hidden>
@@ -620,17 +709,30 @@ class RW2P_Admin {
 					</div>
 				</div>
 
+				<?php
+				$custom_order     = RW2P_Settings::sanitize_category_order( isset( $settings['category_order'] ) ? $settings['category_order'] : array() );
+				$has_custom_order = ! empty( $custom_order );
+				?>
 				<div class="rw2p-form-group">
 					<div class="rw2p-cat-toolbar">
-						<strong><?php esc_html_e( 'Product Categories', 'royal-woo2pdf' ); ?></strong>
-						<span>
+						<div class="rw2p-cat-toolbar-left">
+							<strong><?php esc_html_e( 'Product Categories', 'royal-woo2pdf' ); ?></strong>
+							<span id="rw2p-cat-order-badge" class="rw2p-cat-order-badge <?php echo $has_custom_order ? 'is-custom' : ''; ?>">
+								<?php echo $has_custom_order ? esc_html__( 'Custom order', 'royal-woo2pdf' ) : esc_html__( 'Default order', 'royal-woo2pdf' ); ?>
+							</span>
+						</div>
+						<div class="rw2p-cat-toolbar-actions">
 							<button type="button" class="button-link" id="rw2p-cat-all"><?php esc_html_e( 'Select All', 'royal-woo2pdf' ); ?></button>
-							|
+							<span class="rw2p-cat-sep">|</span>
 							<button type="button" class="button-link" id="rw2p-cat-none"><?php esc_html_e( 'Clear All', 'royal-woo2pdf' ); ?></button>
-						</span>
+							<span class="rw2p-cat-sep">|</span>
+							<button type="button" class="button-link" id="rw2p-cat-reset-order" <?php disabled( ! $has_custom_order ); ?>><?php esc_html_e( 'Reset Order', 'royal-woo2pdf' ); ?></button>
+						</div>
 					</div>
+					<p class="rw2p-cat-help"><?php esc_html_e( 'Drag the handle or use the Up/Down arrows to set the category order in your PDF catalog. Works with both Include and Exclude modes.', 'royal-woo2pdf' ); ?></p>
+					<input type="hidden" id="rw2p_category_order" name="rw2p_settings[category_order]" value="<?php echo esc_attr( implode( ',', $custom_order ) ); ?>" />
 					<div class="rw2p-cat-box">
-						<?php self::render_category_checklist( 0, $settings['selected_categories'], 0 ); ?>
+						<?php self::render_category_checklist( 0, $settings['selected_categories'], 0, $custom_order ); ?>
 					</div>
 				</div>
 
@@ -773,9 +875,9 @@ class RW2P_Admin {
 			</section>
 
 			<div class="rw2p-save-bar">
-				<button type="submit" class="rw2p-btn rw2p-btn-primary rw2p-btn-lg">
+				<button type="submit" id="rw2p-save-btn" class="rw2p-btn rw2p-btn-primary rw2p-btn-lg">
 					<span class="dashicons dashicons-yes"></span>
-					<?php esc_html_e( 'Save Settings', 'royal-woo2pdf' ); ?>
+					<span class="rw2p-btn-label"><?php esc_html_e( 'Save Settings', 'royal-woo2pdf' ); ?></span>
 				</button>
 			</div>
 		</form>
@@ -783,14 +885,15 @@ class RW2P_Admin {
 	}
 
 	/**
-	 * Render hierarchical checkbox list for product categories.
+	 * Render hierarchical sortable checkbox list for product categories.
 	 *
-	 * @param int   $parent   Parent term ID.
-	 * @param int[] $selected Selected term IDs.
-	 * @param int   $depth    Nesting level.
+	 * @param int   $parent       Parent term ID.
+	 * @param int[] $selected     Selected term IDs.
+	 * @param int   $depth        Nesting level.
+	 * @param int[] $custom_order Optional saved term ID order.
 	 * @return void
 	 */
-	private static function render_category_checklist( $parent, $selected, $depth ) {
+	private static function render_category_checklist( $parent, $selected, $depth, $custom_order = array() ) {
 		if ( ! taxonomy_exists( 'product_cat' ) ) {
 			if ( 0 === $depth ) {
 				echo '<p class="rw2p-muted-small">' . esc_html__( 'Activate WooCommerce to choose product categories.', 'royal-woo2pdf' ) . '</p>';
@@ -815,16 +918,38 @@ class RW2P_Admin {
 			return;
 		}
 
+		$default_sorted = RW2P_Settings::sort_categories( $terms, array() );
+		$default_pos    = array();
+		foreach ( $default_sorted as $idx => $default_term ) {
+			$default_pos[ (int) $default_term->term_id ] = $idx;
+		}
+
+		$sorted_terms = empty( $custom_order ) ? $default_sorted : RW2P_Settings::sort_categories( $terms, $custom_order );
+		$total_terms  = count( $sorted_terms );
+		$selected_ids = array_map( 'absint', (array) $selected );
+
 		echo '<ul class="rw2p-cat-list rw2p-cat-depth-' . esc_attr( min( 5, $depth ) ) . '">';
-		foreach ( $terms as $term ) {
-			$checked = in_array( (int) $term->term_id, array_map( 'absint', (array) $selected ), true );
-			echo '<li>';
-			echo '<label>';
-			echo '<input type="checkbox" class="rw2p-cat-cb" name="rw2p_settings[selected_categories][]" value="' . esc_attr( $term->term_id ) . '" ' . checked( $checked, true, false ) . ' /> ';
+		foreach ( $sorted_terms as $index => $term ) {
+			$term_id  = (int) $term->term_id;
+			$checked  = in_array( $term_id, $selected_ids, true );
+			$is_first = ( 0 === $index );
+			$is_last  = ( ( $total_terms - 1 ) === $index );
+			$pos      = isset( $default_pos[ $term_id ] ) ? $default_pos[ $term_id ] : $index;
+
+			echo '<li class="rw2p-cat-item" data-term-id="' . esc_attr( $term_id ) . '" data-default-pos="' . esc_attr( $pos ) . '">';
+			echo '<div class="rw2p-cat-row">';
+			echo '<span class="rw2p-cat-drag' . ( $total_terms <= 1 ? ' is-disabled' : '' ) . '" title="' . esc_attr__( 'Drag to reorder', 'royal-woo2pdf' ) . '" aria-hidden="true"><span class="dashicons dashicons-move"></span></span>';
+			echo '<label class="rw2p-cat-label">';
+			echo '<input type="checkbox" class="rw2p-cat-cb" name="rw2p_settings[selected_categories][]" value="' . esc_attr( $term_id ) . '" ' . checked( $checked, true, false ) . ' /> ';
 			echo '<span class="rw2p-cat-name">' . esc_html( $term->name ) . '</span> ';
 			echo '<span class="rw2p-cat-badge">' . esc_html( $term->count ) . '</span>';
 			echo '</label>';
-			self::render_category_checklist( $term->term_id, $selected, $depth + 1 );
+			echo '<span class="rw2p-cat-moves">';
+			echo '<button type="button" class="rw2p-cat-move rw2p-cat-move-up" title="' . esc_attr__( 'Move up', 'royal-woo2pdf' ) . '" aria-label="' . esc_attr__( 'Move up', 'royal-woo2pdf' ) . '"' . disabled( $is_first, true, false ) . '><span class="dashicons dashicons-arrow-up-alt2"></span></button>';
+			echo '<button type="button" class="rw2p-cat-move rw2p-cat-move-down" title="' . esc_attr__( 'Move down', 'royal-woo2pdf' ) . '" aria-label="' . esc_attr__( 'Move down', 'royal-woo2pdf' ) . '"' . disabled( $is_last, true, false ) . '><span class="dashicons dashicons-arrow-down-alt2"></span></button>';
+			echo '</span>';
+			echo '</div>';
+			self::render_category_checklist( $term_id, $selected_ids, $depth + 1, $custom_order );
 			echo '</li>';
 		}
 		echo '</ul>';
@@ -844,77 +969,84 @@ class RW2P_Admin {
 		<section class="rw2p-card">
 			<div class="rw2p-card-head">
 				<h2><span class="dashicons dashicons-portfolio"></span><?php esc_html_e( 'Generated PDF Files', 'royal-woo2pdf' ); ?></h2>
-				<p>
-					<?php
-					if ( $keep > 0 ) {
-						printf(
-							/* translators: 1: dated count, 2: keep limit */
-							esc_html__( 'Showing %1$d dated archive(s). Auto-cleanup keeps the newest %2$d dated file(s). latest.pdf is never deleted.', 'royal-woo2pdf' ),
-							absint( $dated_count ),
-							absint( $keep )
-						);
-					} else {
-						esc_html_e( 'Auto-cleanup is disabled (keeping all dated files). latest.pdf is never deleted.', 'royal-woo2pdf' );
-					}
-					?>
+				<p id="rw2p-files-keep-note" data-dated-count="<?php echo esc_attr( absint( $dated_count ) ); ?>">
+					<?php echo esc_html( self::get_files_keep_text( $dated_count, $keep ) ); ?>
 				</p>
 			</div>
 
-			<?php if ( empty( $files ) ) : ?>
-				<div class="rw2p-empty-state">
-					<span class="dashicons dashicons-media-document"></span>
-					<h3><?php esc_html_e( 'No catalogs generated yet', 'royal-woo2pdf' ); ?></h3>
-					<p><?php esc_html_e( 'Head over to the Generate tab to build your first PDF catalog.', 'royal-woo2pdf' ); ?></p>
-					<a class="rw2p-btn rw2p-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ); ?>">
-						<?php esc_html_e( 'Go to Generate', 'royal-woo2pdf' ); ?>
-					</a>
-				</div>
-			<?php else : ?>
-				<div class="rw2p-table-wrap">
-					<table class="rw2p-table">
-						<thead>
-							<tr>
-								<th><?php esc_html_e( 'File Name', 'royal-woo2pdf' ); ?></th>
-								<th><?php esc_html_e( 'Generated Date', 'royal-woo2pdf' ); ?></th>
-								<th><?php esc_html_e( 'Size', 'royal-woo2pdf' ); ?></th>
-								<th class="rw2p-col-actions"><?php esc_html_e( 'Actions', 'royal-woo2pdf' ); ?></th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php foreach ( $files as $file ) : ?>
-								<tr class="<?php echo ! empty( $file['is_latest'] ) ? 'rw2p-row-latest' : ''; ?>" data-filename="<?php echo esc_attr( $file['filename'] ); ?>">
-									<td>
-										<span class="dashicons dashicons-pdf rw2p-pdf-ico"></span>
-										<strong><?php echo esc_html( $file['filename'] ); ?></strong>
-										<?php if ( ! empty( $file['is_latest'] ) ) : ?>
-											<span class="rw2p-badge-perm"><?php esc_html_e( 'PERMANENT', 'royal-woo2pdf' ); ?></span>
-										<?php endif; ?>
-									</td>
-									<td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $file['mtime'] ) ); ?></td>
-									<td><?php echo esc_html( size_format( $file['size'], 2 ) ); ?></td>
-									<td class="rw2p-col-actions">
-										<a class="button button-small" href="<?php echo esc_url( $file['url'] ); ?>" target="_blank" rel="noopener noreferrer" download="<?php echo esc_attr( $file['filename'] ); ?>">
-											<?php esc_html_e( 'Download', 'royal-woo2pdf' ); ?>
-										</a>
-										<button type="button" class="button button-small rw2p-copy-btn" data-copy="<?php echo esc_attr( $file['url'] ); ?>">
-											<?php esc_html_e( 'Copy Link', 'royal-woo2pdf' ); ?>
-										</button>
-										<?php if ( empty( $file['is_latest'] ) ) : ?>
-											<button type="button" class="button button-small rw2p-btn-danger-outline rw2p-delete-file" data-file="<?php echo esc_attr( $file['filename'] ); ?>">
-												<?php esc_html_e( 'Delete', 'royal-woo2pdf' ); ?>
-											</button>
-										<?php else : ?>
-											<span class="rw2p-protected-note"><?php esc_html_e( 'Protected', 'royal-woo2pdf' ); ?></span>
-										<?php endif; ?>
-									</td>
-								</tr>
-							<?php endforeach; ?>
-						</tbody>
-					</table>
-				</div>
-			<?php endif; ?>
+			<div id="rw2p-files-list-wrap">
+				<?php echo self::get_files_list_html( $files ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			</div>
 		</section>
 		<?php
+	}
+
+	/**
+	 * Return escaped HTML for the generated PDF files list or empty state.
+	 *
+	 * @param array $files File entries from RW2P_Storage::list_files().
+	 * @return string
+	 */
+	private static function get_files_list_html( $files ) {
+		ob_start();
+		if ( empty( $files ) ) :
+			?>
+			<div class="rw2p-empty-state">
+				<span class="dashicons dashicons-media-document"></span>
+				<h3><?php esc_html_e( 'No catalogs generated yet', 'royal-woo2pdf' ); ?></h3>
+				<p><?php esc_html_e( 'Head over to the Generate tab to build your first PDF catalog.', 'royal-woo2pdf' ); ?></p>
+				<a class="rw2p-btn rw2p-btn-primary rw2p-js-tab-link" data-tab-target="generate" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ); ?>">
+					<?php esc_html_e( 'Go to Generate', 'royal-woo2pdf' ); ?>
+				</a>
+			</div>
+			<?php
+		else :
+			?>
+			<div class="rw2p-table-wrap">
+				<table class="rw2p-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'File Name', 'royal-woo2pdf' ); ?></th>
+							<th><?php esc_html_e( 'Generated Date', 'royal-woo2pdf' ); ?></th>
+							<th><?php esc_html_e( 'Size', 'royal-woo2pdf' ); ?></th>
+							<th class="rw2p-col-actions"><?php esc_html_e( 'Actions', 'royal-woo2pdf' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $files as $file ) : ?>
+							<tr class="<?php echo ! empty( $file['is_latest'] ) ? 'rw2p-row-latest' : ''; ?>" data-filename="<?php echo esc_attr( $file['filename'] ); ?>">
+								<td>
+									<span class="dashicons dashicons-pdf rw2p-pdf-ico"></span>
+									<strong><?php echo esc_html( $file['filename'] ); ?></strong>
+									<?php if ( ! empty( $file['is_latest'] ) ) : ?>
+										<span class="rw2p-badge-perm"><?php esc_html_e( 'PERMANENT', 'royal-woo2pdf' ); ?></span>
+									<?php endif; ?>
+								</td>
+								<td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $file['mtime'] ) ); ?></td>
+								<td><?php echo esc_html( size_format( $file['size'], 2 ) ); ?></td>
+								<td class="rw2p-col-actions">
+									<a class="button button-small" href="<?php echo esc_url( $file['url'] ); ?>" target="_blank" rel="noopener noreferrer" download="<?php echo esc_attr( $file['filename'] ); ?>">
+										<?php esc_html_e( 'Download', 'royal-woo2pdf' ); ?>
+									</a>
+									<button type="button" class="button button-small rw2p-copy-btn" data-copy="<?php echo esc_attr( $file['url'] ); ?>">
+										<?php esc_html_e( 'Copy Link', 'royal-woo2pdf' ); ?>
+									</button>
+									<?php if ( empty( $file['is_latest'] ) ) : ?>
+										<button type="button" class="button button-small rw2p-btn-danger-outline rw2p-delete-file" data-file="<?php echo esc_attr( $file['filename'] ); ?>">
+											<?php esc_html_e( 'Delete', 'royal-woo2pdf' ); ?>
+										</button>
+									<?php else : ?>
+										<span class="rw2p-protected-note"><?php esc_html_e( 'Protected', 'royal-woo2pdf' ); ?></span>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php
+		endif;
+		return ob_get_clean();
 	}
 
 	/**
@@ -1050,6 +1182,16 @@ class RW2P_Admin {
 				</div>
 				<div class="rw2p-changelog-entry">
 					<div class="rw2p-changelog-ver">
+						<span class="rw2p-badge-perm">v26.12.23.1</span>
+						<span class="rw2p-muted-small">2026-12-23</span>
+					</div>
+					<ul class="rw2p-help-list">
+						<li><?php esc_html_e( 'Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Applied custom category order during PDF generation for both Include and Exclude modes, with automatic fallback to WooCommerce order and name for newly added categories.', 'royal-woo2pdf' ); ?></li>
+					</ul>
+				</div>
+				<div class="rw2p-changelog-entry">
+					<div class="rw2p-changelog-ver">
 						<span class="rw2p-badge-perm">v26.12.23</span>
 						<span class="rw2p-muted-small">2026-12-23</span>
 					</div>
@@ -1064,6 +1206,181 @@ class RW2P_Admin {
 						<li><?php esc_html_e( 'Built-in GitHub Releases update checker (12-hour transient cache).', 'royal-woo2pdf' ); ?></li>
 					</ul>
 				</div>
+			</section>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the About Royal Technologies tab.
+	 *
+	 * @return void
+	 */
+	private static function render_about_tab() {
+		$services = array(
+			array(
+				'icon'  => 'dashicons-desktop',
+				'title' => __( 'Web Design & Development', 'royal-woo2pdf' ),
+				'desc'  => __( 'Corporate, business, and WooCommerce websites built for speed, security, and maintainability.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-cloud',
+				'title' => __( 'Domain & Web Hosting', 'royal-woo2pdf' ),
+				'desc'  => __( 'Domain registration and reliable cPanel & CyberPanel hosting solutions for growing businesses.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-admin-tools',
+				'title' => __( 'Custom Software Development', 'royal-woo2pdf' ),
+				'desc'  => __( 'Tailored business software, ERP platforms, and automation workflows for teams across Bangladesh.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-email-alt',
+				'title' => __( 'Email Hosting & Marketing', 'royal-woo2pdf' ),
+				'desc'  => __( 'Business email hosting solutions and campaign support for reliable customer communication.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-chart-line',
+				'title' => __( 'SEO & Theme Development', 'royal-woo2pdf' ),
+				'desc'  => __( 'Search engine optimization and custom theme engineering to improve visibility and UX.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-megaphone',
+				'title' => __( 'Digital & Facebook Marketing', 'royal-woo2pdf' ),
+				'desc'  => __( 'Targeted online marketing strategies that help brands reach customers and grow sales.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-networking',
+				'title' => __( 'IT Consulting & Networking', 'royal-woo2pdf' ),
+				'desc'  => __( 'Office networking setup, computerization guidance, and ongoing IT infrastructure consulting.', 'royal-woo2pdf' ),
+			),
+			array(
+				'icon'  => 'dashicons-sos',
+				'title' => __( 'Remote & Telephone Support', 'royal-woo2pdf' ),
+				'desc'  => __( 'Responsive technical assistance and digital maintenance during business hours.', 'royal-woo2pdf' ),
+			),
+		);
+
+		$software_products = array(
+			__( 'Doctor RX (Healthcare Management)', 'royal-woo2pdf' ),
+			__( 'EduPark (School Management System)', 'royal-woo2pdf' ),
+			__( 'Biz Suite Starter', 'royal-woo2pdf' ),
+			__( 'Tailoring ERP', 'royal-woo2pdf' ),
+			__( 'Feed Mill ERP', 'royal-woo2pdf' ),
+			__( 'Agency ERP', 'royal-woo2pdf' ),
+			__( 'Legal ERP', 'royal-woo2pdf' ),
+			__( 'Royal Inventory', 'royal-woo2pdf' ),
+			__( 'Royal Security', 'royal-woo2pdf' ),
+			__( 'Hostel & Mess Management Software', 'royal-woo2pdf' ),
+		);
+		?>
+		<section class="rw2p-card rw2p-about-hero">
+			<div class="rw2p-about-hero-inner">
+				<div class="rw2p-about-brand">
+					<span class="rw2p-about-badge"><?php esc_html_e( 'Developed by', 'royal-woo2pdf' ); ?></span>
+					<h2><?php esc_html_e( 'Royal Technologies', 'royal-woo2pdf' ); ?></h2>
+					<p>
+						<?php esc_html_e( 'Royal Technologies is a comprehensive system integration and IT company in Bangladesh specializing in computerization, web solutions, custom software development, hosting, digital maintenance, and technical support.', 'royal-woo2pdf' ); ?>
+					</p>
+					<div class="rw2p-generate-actions">
+						<a class="rw2p-btn rw2p-btn-primary" href="https://www.royaltechbd.com/" target="_blank" rel="noopener noreferrer">
+							<span class="dashicons dashicons-admin-site-alt3"></span>
+							<span><?php esc_html_e( 'Visit royaltechbd.com', 'royal-woo2pdf' ); ?></span>
+						</a>
+						<a class="rw2p-btn rw2p-btn-ghost" href="https://github.com/<?php echo esc_attr( RW2P_GITHUB_REPO ); ?>" target="_blank" rel="noopener noreferrer">
+							<span class="dashicons dashicons-external"></span>
+							<span><?php esc_html_e( 'GitHub Repository', 'royal-woo2pdf' ); ?></span>
+						</a>
+					</div>
+				</div>
+				<div class="rw2p-about-plugin-note">
+					<span class="rw2p-kpi-label"><?php esc_html_e( 'About This Plugin', 'royal-woo2pdf' ); ?></span>
+					<h3><?php esc_html_e( 'Royal Woo2PDF', 'royal-woo2pdf' ); ?></h3>
+					<p>
+						<?php
+						printf(
+							/* translators: %s: plugin version */
+							esc_html__( 'Version v%s - 100%% free and open-source under GPL-2.0-or-later. No license key, no locked features, no tracking, and no external PDF API.', 'royal-woo2pdf' ),
+							esc_html( RW2P_VERSION )
+						);
+						?>
+					</p>
+				</div>
+			</div>
+		</section>
+
+		<section class="rw2p-card">
+			<div class="rw2p-card-head">
+				<h2><span class="dashicons dashicons-portfolio"></span><?php esc_html_e( 'Core Services', 'royal-woo2pdf' ); ?></h2>
+				<p><?php esc_html_e( 'IT solutions and digital services offered by Royal Technologies.', 'royal-woo2pdf' ); ?></p>
+			</div>
+			<div class="rw2p-about-services">
+				<?php foreach ( $services as $service ) : ?>
+					<div class="rw2p-service-item">
+						<span class="rw2p-service-icon"><span class="dashicons <?php echo esc_attr( $service['icon'] ); ?>"></span></span>
+						<div>
+							<h3><?php echo esc_html( $service['title'] ); ?></h3>
+							<p><?php echo esc_html( $service['desc'] ); ?></p>
+						</div>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</section>
+
+		<div class="rw2p-help-grid">
+			<section class="rw2p-card">
+				<div class="rw2p-card-head">
+					<h2><span class="dashicons dashicons-products"></span><?php esc_html_e( 'Software Products', 'royal-woo2pdf' ); ?></h2>
+					<p><?php esc_html_e( 'Standard enterprise software solutions developed by Royal Technologies.', 'royal-woo2pdf' ); ?></p>
+				</div>
+				<div class="rw2p-about-products">
+					<?php foreach ( $software_products as $product_name ) : ?>
+						<span class="rw2p-product-pill"><?php echo esc_html( $product_name ); ?></span>
+					<?php endforeach; ?>
+				</div>
+			</section>
+
+			<section class="rw2p-card">
+				<div class="rw2p-card-head">
+					<h2><span class="dashicons dashicons-location-alt"></span><?php esc_html_e( 'Contact Information', 'royal-woo2pdf' ); ?></h2>
+					<p><?php esc_html_e( 'Get in touch with Royal Technologies for support or custom development.', 'royal-woo2pdf' ); ?></p>
+				</div>
+				<ul class="rw2p-contact-list">
+					<li>
+						<span class="dashicons dashicons-location"></span>
+						<div>
+							<strong><?php esc_html_e( 'Address', 'royal-woo2pdf' ); ?></strong>
+							<span><?php esc_html_e( 'Royal House, D-408, Housing Estate, Kushtia - 7000, Bangladesh', 'royal-woo2pdf' ); ?></span>
+						</div>
+					</li>
+					<li>
+						<span class="dashicons dashicons-phone"></span>
+						<div>
+							<strong><?php esc_html_e( 'Phone / WhatsApp', 'royal-woo2pdf' ); ?></strong>
+							<a href="tel:+8801552333272">+880 1552 333272</a>
+						</div>
+					</li>
+					<li>
+						<span class="dashicons dashicons-email"></span>
+						<div>
+							<strong><?php esc_html_e( 'Email', 'royal-woo2pdf' ); ?></strong>
+							<a href="mailto:info@royaltechbd.com">info@royaltechbd.com</a>
+						</div>
+					</li>
+					<li>
+						<span class="dashicons dashicons-clock"></span>
+						<div>
+							<strong><?php esc_html_e( 'Office Hours', 'royal-woo2pdf' ); ?></strong>
+							<span><?php esc_html_e( 'Saturday to Thursday, 10:00 AM to 6:00 PM', 'royal-woo2pdf' ); ?></span>
+						</div>
+					</li>
+					<li>
+						<span class="dashicons dashicons-admin-site"></span>
+						<div>
+							<strong><?php esc_html_e( 'Website', 'royal-woo2pdf' ); ?></strong>
+							<a href="https://www.royaltechbd.com/" target="_blank" rel="noopener noreferrer">https://www.royaltechbd.com/</a>
+						</div>
+					</li>
+				</ul>
 			</section>
 		</div>
 		<?php
@@ -1092,7 +1409,63 @@ class RW2P_Admin {
 			);
 		}
 
+		$files       = RW2P_Storage::list_files();
+		$dated_count = 0;
+		foreach ( $files as $f ) {
+			if ( empty( $f['is_latest'] ) ) {
+				$dated_count++;
+			}
+		}
+		$settings = RW2P_Settings::get_all();
+
+		$result['files_count'] = count( $files );
+		$result['dated_count'] = $dated_count;
+		$result['files_html']  = self::get_files_list_html( $files );
+		$result['keep_text']   = self::get_files_keep_text( $dated_count, absint( $settings['keep_dated_files'] ) );
+
 		wp_send_json_success( $result );
+	}
+
+	/**
+	 * AJAX handler: save plugin settings without full page reload.
+	 *
+	 * @return void
+	 */
+	public static function ajax_save_settings() {
+		check_ajax_referer( 'rw2p_admin_nonce', 'nonce' );
+
+		if ( ! current_user_can( rw2p_get_admin_capability() ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Permission denied.', 'royal-woo2pdf' ) ),
+				403
+			);
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw = isset( $_POST[ RW2P_OPTION_KEY ] ) && is_array( $_POST[ RW2P_OPTION_KEY ] ) ? wp_unslash( $_POST[ RW2P_OPTION_KEY ] ) : array();
+
+		if ( has_filter( 'sanitize_option_' . RW2P_OPTION_KEY ) ) {
+			update_option( RW2P_OPTION_KEY, $raw );
+		} else {
+			update_option( RW2P_OPTION_KEY, RW2P_Settings::sanitize( $raw ) );
+		}
+
+		$settings    = RW2P_Settings::get_all();
+		$files       = RW2P_Storage::list_files();
+		$dated_count = 0;
+		foreach ( $files as $f ) {
+			if ( empty( $f['is_latest'] ) ) {
+				$dated_count++;
+			}
+		}
+
+		wp_send_json_success(
+			array(
+				'message'   => __( 'Your catalog settings have been updated.', 'royal-woo2pdf' ),
+				'summary'   => self::build_summary_data( $settings, rw2p_is_woocommerce_active() ),
+				'keep_text' => self::get_files_keep_text( $dated_count, absint( $settings['keep_dated_files'] ) ),
+			)
+		);
 	}
 
 	/**
@@ -1120,10 +1493,23 @@ class RW2P_Admin {
 			);
 		}
 
+		$files       = RW2P_Storage::list_files();
+		$dated_count = 0;
+		foreach ( $files as $f ) {
+			if ( empty( $f['is_latest'] ) ) {
+				$dated_count++;
+			}
+		}
+		$settings = RW2P_Settings::get_all();
+
 		wp_send_json_success(
 			array(
-				'message'  => __( 'Catalog file deleted.', 'royal-woo2pdf' ),
-				'filename' => $filename,
+				'message'     => __( 'Catalog file deleted.', 'royal-woo2pdf' ),
+				'filename'    => $filename,
+				'files_count' => count( $files ),
+				'dated_count' => $dated_count,
+				'keep_text'   => self::get_files_keep_text( $dated_count, absint( $settings['keep_dated_files'] ) ),
+				'files_html'  => empty( $files ) ? self::get_files_list_html( $files ) : '',
 			)
 		);
 	}

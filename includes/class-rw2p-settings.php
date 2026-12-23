@@ -65,6 +65,7 @@ class RW2P_Settings {
 			'catalog_title'           => __( 'Product Catalog & Price List', 'royal-woo2pdf' ),
 			'category_mode'           => 'include',
 			'selected_categories'     => array(),
+			'category_order'          => array(),
 			'include_child_categories' => 1,
 			'in_stock_only'           => 0,
 			'sort_by'                 => 'cat_name',
@@ -233,6 +234,8 @@ class RW2P_Settings {
 		}
 		$clean['selected_categories'] = $selected_categories;
 
+		$clean['category_order'] = self::sanitize_category_order( isset( $input['category_order'] ) ? $input['category_order'] : array() );
+
 		$checkbox_keys = array(
 			'include_child_categories',
 			'in_stock_only',
@@ -292,6 +295,78 @@ class RW2P_Settings {
 		RW2P_Cron::reschedule( $clean );
 
 		return $clean;
+	}
+
+	/**
+	 * Sanitize a custom category order value (comma-separated string or array of term IDs).
+	 *
+	 * @param string|array $raw Raw category order input.
+	 * @return int[]
+	 */
+	public static function sanitize_category_order( $raw ) {
+		if ( is_string( $raw ) ) {
+			$raw = ( '' === trim( $raw ) ) ? array() : explode( ',', $raw );
+		}
+
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+
+		return array_values( array_unique( array_filter( array_map( 'absint', $raw ) ) ) );
+	}
+
+	/**
+	 * Sort product category terms by custom order first, then WooCommerce order meta and name.
+	 *
+	 * @param WP_Term[] $terms        Category term objects.
+	 * @param int[]     $custom_order Optional saved term ID order.
+	 * @return WP_Term[]
+	 */
+	public static function sort_categories( $terms, $custom_order = array() ) {
+		if ( empty( $terms ) || ! is_array( $terms ) ) {
+			return array();
+		}
+
+		$custom_order = self::sanitize_category_order( $custom_order );
+		$order_map    = ! empty( $custom_order ) ? array_flip( $custom_order ) : array();
+		$meta_orders  = array();
+
+		foreach ( $terms as $term ) {
+			$term_id                 = (int) $term->term_id;
+			$meta_orders[ $term_id ] = (int) get_term_meta( $term_id, 'order', true );
+		}
+
+		$sorted = array_values( $terms );
+		usort(
+			$sorted,
+			static function ( $a, $b ) use ( $order_map, $meta_orders ) {
+				$id_a = (int) $a->term_id;
+				$id_b = (int) $b->term_id;
+
+				if ( ! empty( $order_map ) ) {
+					$has_a = isset( $order_map[ $id_a ] );
+					$has_b = isset( $order_map[ $id_b ] );
+					if ( $has_a && $has_b && $order_map[ $id_a ] !== $order_map[ $id_b ] ) {
+						return $order_map[ $id_a ] - $order_map[ $id_b ];
+					}
+					if ( $has_a && ! $has_b ) {
+						return -1;
+					}
+					if ( ! $has_a && $has_b ) {
+						return 1;
+					}
+				}
+
+				$order_a = isset( $meta_orders[ $id_a ] ) ? $meta_orders[ $id_a ] : 0;
+				$order_b = isset( $meta_orders[ $id_b ] ) ? $meta_orders[ $id_b ] : 0;
+				if ( $order_a !== $order_b ) {
+					return $order_a - $order_b;
+				}
+				return strcasecmp( $a->name, $b->name );
+			}
+		);
+
+		return $sorted;
 	}
 
 	/**

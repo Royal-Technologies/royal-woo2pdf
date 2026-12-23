@@ -506,18 +506,9 @@ class RW2P_Generator {
 			return array();
 		}
 
-		// Sort by WooCommerce category display order meta, then name.
-		usort(
-			$all_terms,
-			static function ( $a, $b ) {
-				$order_a = (int) get_term_meta( $a->term_id, 'order', true );
-				$order_b = (int) get_term_meta( $b->term_id, 'order', true );
-				if ( $order_a !== $order_b ) {
-					return $order_a - $order_b;
-				}
-				return strcasecmp( $a->name, $b->name );
-			}
-		);
+		// Sort by saved custom category order first, then WooCommerce display order meta and name.
+		$custom_order = ! empty( $settings['category_order'] ) ? $settings['category_order'] : array();
+		$all_terms    = RW2P_Settings::sort_categories( $all_terms, $custom_order );
 
 		$selected      = ! empty( $settings['selected_categories'] ) && is_array( $settings['selected_categories'] )
 			? array_map( 'absint', $settings['selected_categories'] )

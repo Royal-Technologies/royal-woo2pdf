@@ -3,7 +3,7 @@
  * Plugin Name:       Royal Woo2PDF - Product Catalog & Price List for WooCommerce
  * Plugin URI:        https://github.com/Royal-Technologies/royal-woo2pdf
  * Description:       Generate printable PDF product catalogs and price lists from WooCommerce with full Bengali font support, multiple templates, color presets, permanent latest.pdf link, WP-Cron automation, and a download shortcode.
- * Version:           26.12.23
+ * Version:           26.12.23.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RW2P_VERSION', '26.12.23' );
+define( 'RW2P_VERSION', '26.12.23.1' );
 define( 'RW2P_PLUGIN_FILE', __FILE__ );
 define( 'RW2P_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RW2P_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
