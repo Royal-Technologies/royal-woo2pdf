@@ -345,16 +345,39 @@
 	height: 17px;
 }
 
-.rw2p-tab:hover {
+.rw2p-tabs .rw2p-tab:focus,
+.rw2p-tabs .rw2p-tab:active {
+	color: var(--rw2p-muted);
+	border-radius: var(--rw2p-radius-sm);
+	box-shadow: none;
+	outline: none;
+}
+
+.rw2p-tabs .rw2p-tab:hover {
 	background: var(--rw2p-muted-bg);
 	color: var(--rw2p-ink);
 }
 
-.rw2p-tab-active,
-.rw2p-tab-active:hover {
+.rw2p-tabs .rw2p-tab:focus-visible {
+	background: var(--rw2p-muted-bg);
+	color: var(--rw2p-ink);
+	box-shadow: 0 0 0 2px var(--rw2p-primary);
+	outline: none;
+}
+
+.rw2p-tabs .rw2p-tab-active,
+.rw2p-tabs .rw2p-tab-active:hover,
+.rw2p-tabs .rw2p-tab-active:focus,
+.rw2p-tabs .rw2p-tab-active:active {
 	background: var(--rw2p-primary);
 	color: #ffffff;
+	border-radius: var(--rw2p-radius-sm);
 	box-shadow: 0 4px 12px -4px rgba(20, 83, 45, 0.5);
+	outline: none;
+}
+
+.rw2p-tabs .rw2p-tab-active:focus-visible {
+	box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--rw2p-primary);
 }
 
 .rw2p-tab-body {
