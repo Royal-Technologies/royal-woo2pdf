@@ -60,14 +60,6 @@ No. Uninstalling removes settings and cron events, while keeping `wp-content/upl
 = Does a product in two included categories appear twice? =
 No. It appears only once under the first matching category in category order.
 
-== Screenshots ==
-
-1. Generate tab with summary KPIs and permanent latest.pdf link.
-2. Settings tab with visual template picker and color presets.
-3. Grid catalog PDF output with Bengali typography.
-4. Price List PDF output.
-5. Files archive manager.
-
 == Changelog ==
 
 = 26.12.23.3 =

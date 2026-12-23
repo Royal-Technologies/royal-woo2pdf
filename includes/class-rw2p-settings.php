@@ -76,7 +76,9 @@ class RW2P_Settings {
 			'show_category_list'      => 1,
 			'show_short_desc_grid'    => 1,
 			'show_short_desc_list'    => 0,
+			'short_desc_length'       => 110,
 			'show_stock_status'       => 1,
+			'show_discounted_price'   => 1,
 			'show_sale_price'         => 1,
 			'show_discount_badge'     => 1,
 			'show_new_badge'          => 0,
@@ -96,6 +98,7 @@ class RW2P_Settings {
 			'enable_pdf_bookmarks'    => 0,
 			'show_cover_page'         => 1,
 			'cover_design'            => 'auto',
+			'show_header_shop_name'   => 1,
 			'category_page_break'     => 0,
 			'show_generated_date'     => 1,
 
@@ -321,6 +324,7 @@ class RW2P_Settings {
 			'show_short_desc_grid',
 			'show_short_desc_list',
 			'show_stock_status',
+			'show_discounted_price',
 			'show_sale_price',
 			'show_discount_badge',
 			'show_new_badge',
@@ -330,6 +334,7 @@ class RW2P_Settings {
 			'use_bangla_numerals',
 			'enable_pdf_bookmarks',
 			'show_cover_page',
+			'show_header_shop_name',
 			'category_page_break',
 			'show_generated_date',
 			'regen_on_product_change',
@@ -341,6 +346,9 @@ class RW2P_Settings {
 
 		$new_badge_days          = isset( $input['new_badge_days'] ) ? absint( $input['new_badge_days'] ) : 30;
 		$clean['new_badge_days'] = max( 1, min( 365, $new_badge_days ? $new_badge_days : 30 ) );
+
+		$short_desc_length          = isset( $input['short_desc_length'] ) ? absint( $input['short_desc_length'] ) : 110;
+		$clean['short_desc_length'] = min( 500, $short_desc_length );
 
 		$whatsapp_order_text          = isset( $input['whatsapp_order_text'] ) ? sanitize_text_field( $input['whatsapp_order_text'] ) : $defaults['whatsapp_order_text'];
 		$clean['whatsapp_order_text'] = '' !== trim( $whatsapp_order_text ) ? $whatsapp_order_text : $defaults['whatsapp_order_text'];

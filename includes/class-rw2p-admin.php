@@ -92,9 +92,16 @@ class RW2P_Admin {
 		wp_enqueue_style( 'wp-color-picker' );
 
 		wp_enqueue_style(
+			'rw2p-frontend',
+			RW2P_PLUGIN_URL . 'assets/css/frontend.css',
+			array(),
+			RW2P_VERSION
+		);
+
+		wp_enqueue_style(
 			'rw2p-admin',
 			RW2P_PLUGIN_URL . 'assets/css/admin.css',
-			array( 'wp-color-picker' ),
+			array( 'wp-color-picker', 'rw2p-frontend' ),
 			RW2P_VERSION
 		);
 
@@ -323,7 +330,7 @@ class RW2P_Admin {
 					<?php self::render_files_tab( $files, $dated_count, $settings ); ?>
 				</div>
 				<div class="rw2p-tab-panel" id="rw2p-panel-help" role="tabpanel" aria-labelledby="rw2p-tab-btn-help" data-tab="help" <?php echo 'help' !== $active_tab ? 'hidden' : ''; ?>>
-					<?php self::render_help_tab( $latest_url ); ?>
+					<?php self::render_help_tab( $latest_url, $settings, $last_meta ); ?>
 				</div>
 				<div class="rw2p-tab-panel" id="rw2p-panel-changelog" role="tabpanel" aria-labelledby="rw2p-tab-btn-changelog" data-tab="changelog" <?php echo 'changelog' !== $active_tab ? 'hidden' : ''; ?>>
 					<?php self::render_changelog_tab(); ?>
@@ -527,7 +534,7 @@ class RW2P_Admin {
 				<div class="rw2p-latest-btns">
 					<a class="rw2p-btn rw2p-btn-primary" href="<?php echo esc_url( $latest_url ); ?>" target="_blank" rel="noopener noreferrer" download="latest.pdf">
 						<span class="dashicons dashicons-download"></span>
-						<?php esc_html_e( 'Download latest.pdf', 'royal-woo2pdf' ); ?>
+						<span><?php esc_html_e( 'Download latest.pdf', 'royal-woo2pdf' ); ?></span>
 					</a>
 					<button type="button" class="rw2p-btn rw2p-btn-ghost rw2p-copy-btn" data-copy="<?php echo esc_attr( $latest_url ); ?>">
 						<span class="dashicons dashicons-admin-links"></span>
@@ -639,8 +646,14 @@ class RW2P_Admin {
 								<?php endif; ?>
 							</div>
 							<div class="rw2p-logo-actions">
-								<button type="button" id="rw2p-logo-select" class="button"><?php esc_html_e( 'Select Logo', 'royal-woo2pdf' ); ?></button>
-								<button type="button" id="rw2p-logo-remove" class="button-link-delete" <?php echo $logo_url ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove', 'royal-woo2pdf' ); ?></button>
+								<button type="button" id="rw2p-logo-select" class="rw2p-btn rw2p-btn-ghost rw2p-logo-btn">
+									<span class="dashicons dashicons-format-image" aria-hidden="true"></span>
+									<span><?php esc_html_e( 'Select Logo', 'royal-woo2pdf' ); ?></span>
+								</button>
+								<button type="button" id="rw2p-logo-remove" class="rw2p-btn rw2p-btn-danger-outline rw2p-logo-btn" <?php echo $logo_url ? '' : 'hidden'; ?>>
+									<span class="dashicons dashicons-trash" aria-hidden="true"></span>
+									<span><?php esc_html_e( 'Remove', 'royal-woo2pdf' ); ?></span>
+								</button>
 							</div>
 						</div>
 					</div>
@@ -736,11 +749,11 @@ class RW2P_Admin {
 							</span>
 						</div>
 						<div class="rw2p-cat-toolbar-actions">
-							<button type="button" class="button-link" id="rw2p-cat-all"><?php esc_html_e( 'Select All', 'royal-woo2pdf' ); ?></button>
+							<button type="button" class="rw2p-cat-tool-btn" id="rw2p-cat-all"><?php esc_html_e( 'Select All', 'royal-woo2pdf' ); ?></button>
 							<span class="rw2p-cat-sep">|</span>
-							<button type="button" class="button-link" id="rw2p-cat-none"><?php esc_html_e( 'Clear All', 'royal-woo2pdf' ); ?></button>
+							<button type="button" class="rw2p-cat-tool-btn" id="rw2p-cat-none"><?php esc_html_e( 'Clear All', 'royal-woo2pdf' ); ?></button>
 							<span class="rw2p-cat-sep">|</span>
-							<button type="button" class="button-link" id="rw2p-cat-reset-order" <?php disabled( ! $has_custom_order ); ?>><?php esc_html_e( 'Reset Order', 'royal-woo2pdf' ); ?></button>
+							<button type="button" class="rw2p-cat-tool-btn" id="rw2p-cat-reset-order" <?php disabled( ! $has_custom_order ); ?>><?php esc_html_e( 'Reset Order', 'royal-woo2pdf' ); ?></button>
 						</div>
 					</div>
 					<p class="rw2p-cat-help"><?php esc_html_e( 'Drag the handle or use the Up/Down arrows to set the category order in your PDF catalog. Works with both Include and Exclude modes.', 'royal-woo2pdf' ); ?></p>
@@ -787,21 +800,25 @@ class RW2P_Admin {
 					</label>
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_short_desc_grid]" value="1" <?php checked( $settings['show_short_desc_grid'], 1 ); ?> />
-						<span><?php esc_html_e( 'Short description (Grid)', 'royal-woo2pdf' ); ?></span>
+						<span><?php esc_html_e( 'Product short description / specs (Grid)', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_short_desc_list]" value="1" <?php checked( $settings['show_short_desc_list'], 1 ); ?> />
-						<span><?php esc_html_e( 'Short description (Price List)', 'royal-woo2pdf' ); ?></span>
+						<span><?php esc_html_e( 'Product short description / specs (Price List)', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_stock_status]" value="1" <?php checked( $settings['show_stock_status'], 1 ); ?> />
 						<span><?php esc_html_e( 'Stock status', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_discounted_price]" value="1" <?php checked( $settings['show_discounted_price'], 1 ); ?> />
+						<span><?php esc_html_e( 'Show discounted (sale) price (when off, shows regular price only)', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle rw2p-toggle-sale-dep<?php echo empty( $settings['show_discounted_price'] ) ? ' is-disabled' : ''; ?>">
 						<input type="checkbox" name="rw2p_settings[show_sale_price]" value="1" <?php checked( $settings['show_sale_price'], 1 ); ?> />
 						<span><?php esc_html_e( 'Sale price with regular price struck through', 'royal-woo2pdf' ); ?></span>
 					</label>
-					<label class="rw2p-toggle">
+					<label class="rw2p-toggle rw2p-toggle-sale-dep<?php echo empty( $settings['show_discounted_price'] ) ? ' is-disabled' : ''; ?>">
 						<input type="checkbox" name="rw2p_settings[show_discount_badge]" value="1" <?php checked( $settings['show_discount_badge'], 1 ); ?> />
 						<span><?php esc_html_e( 'Discount percentage badge', 'royal-woo2pdf' ); ?></span>
 					</label>
@@ -828,7 +845,12 @@ class RW2P_Admin {
 				</div>
 
 				<div class="rw2p-divider"></div>
-				<div class="rw2p-two-col">
+				<div class="rw2p-three-col">
+					<div class="rw2p-form-group">
+						<label for="rw2p_short_desc_length"><?php esc_html_e( 'Short Description Length (0 = full)', 'royal-woo2pdf' ); ?></label>
+						<input type="number" min="0" max="500" id="rw2p_short_desc_length" name="rw2p_settings[short_desc_length]" value="<?php echo esc_attr( absint( $settings['short_desc_length'] ?? 110 ) ); ?>" />
+						<p class="rw2p-muted-small"><?php esc_html_e( 'Max characters before clean word-boundary trim (set 0 for full text).', 'royal-woo2pdf' ); ?></p>
+					</div>
 					<div class="rw2p-form-group">
 						<label for="rw2p_new_badge_days"><?php esc_html_e( 'NEW Badge Window (Days)', 'royal-woo2pdf' ); ?></label>
 						<input type="number" min="1" max="365" id="rw2p_new_badge_days" name="rw2p_settings[new_badge_days]" value="<?php echo esc_attr( absint( $settings['new_badge_days'] ) ); ?>" />
@@ -886,27 +908,70 @@ class RW2P_Admin {
 					$cover_designs  = RW2P_Settings::get_cover_designs();
 					$active_cover   = isset( $settings['cover_design'] ) ? $settings['cover_design'] : 'auto';
 					$resolved_cover = RW2P_Settings::resolve_cover_design( $active_cover, $settings['catalog_template'] );
+					$active_label   = isset( $cover_designs[ $active_cover ]['label'] ) ? $cover_designs[ $active_cover ]['label'] : '';
 					$active_desc    = isset( $cover_designs[ $active_cover ]['description'] ) ? $cover_designs[ $active_cover ]['description'] : '';
+					$is_landscape   = ( 'landscape' === $settings['paper'] );
 					?>
 					<div class="rw2p-form-group rw2p-cover-field <?php echo empty( $settings['show_cover_page'] ) ? 'is-disabled' : ''; ?>" id="rw2p-cover-design-wrap">
-						<label for="rw2p_cover_design"><?php esc_html_e( 'Cover Page Design', 'royal-woo2pdf' ); ?></label>
-						<div class="rw2p-cover-selector-row">
-							<div class="rw2p-cover-select-col">
-								<select id="rw2p_cover_design" name="rw2p_settings[cover_design]">
+						<label for="rw2p-cover-dd-trigger"><?php esc_html_e( 'Cover Page Design', 'royal-woo2pdf' ); ?></label>
+						<select id="rw2p_cover_design" name="rw2p_settings[cover_design]" class="rw2p-sr-only" tabindex="-1" aria-hidden="true">
+							<?php foreach ( $cover_designs as $cover_slug => $cover_info ) : ?>
+								<option value="<?php echo esc_attr( $cover_slug ); ?>" data-desc="<?php echo esc_attr( $cover_info['description'] ); ?>" <?php selected( $active_cover, $cover_slug ); ?>>
+									<?php echo esc_html( $cover_info['label'] ); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+
+						<div class="rw2p-cover-dd" id="rw2p-cover-dd">
+							<button
+								type="button"
+								id="rw2p-cover-dd-trigger"
+								class="rw2p-cover-dd-trigger"
+								aria-haspopup="listbox"
+								aria-expanded="false"
+								aria-controls="rw2p-cover-dd-menu"
+								<?php disabled( empty( $settings['show_cover_page'] ) ); ?>
+							>
+								<span
+									id="rw2p-cover-preview"
+									class="rw2p-cover-dd-thumb <?php echo $is_landscape ? 'is-landscape' : ''; ?>"
+									data-resolved="<?php echo esc_attr( $resolved_cover ); ?>"
+									aria-hidden="true"
+								></span>
+								<span class="rw2p-cover-dd-meta">
+									<strong id="rw2p-cover-dd-label"><?php echo esc_html( $active_label ); ?></strong>
+									<small id="rw2p-cover-design-desc"><?php echo esc_html( $active_desc ); ?></small>
+								</span>
+								<span class="dashicons dashicons-arrow-down-alt2 rw2p-cover-dd-chevron" aria-hidden="true"></span>
+							</button>
+
+							<div class="rw2p-cover-dd-menu" id="rw2p-cover-dd-menu" role="listbox" aria-label="<?php esc_attr_e( 'Cover Page Design options', 'royal-woo2pdf' ); ?>" hidden>
+								<div class="rw2p-cover-dd-grid">
 									<?php foreach ( $cover_designs as $cover_slug => $cover_info ) : ?>
-										<option value="<?php echo esc_attr( $cover_slug ); ?>" data-desc="<?php echo esc_attr( $cover_info['description'] ); ?>" <?php selected( $active_cover, $cover_slug ); ?>>
-											<?php echo esc_html( $cover_info['label'] ); ?>
-										</option>
+										<?php
+										$is_selected = ( $active_cover === $cover_slug );
+										$opt_res     = RW2P_Settings::resolve_cover_design( $cover_slug, $settings['catalog_template'] );
+										?>
+										<button
+											type="button"
+											role="option"
+											class="rw2p-cover-dd-item <?php echo $is_selected ? 'is-selected' : ''; ?>"
+											aria-selected="<?php echo $is_selected ? 'true' : 'false'; ?>"
+											data-value="<?php echo esc_attr( $cover_slug ); ?>"
+											data-resolved="<?php echo esc_attr( $opt_res ); ?>"
+											data-label="<?php echo esc_attr( $cover_info['label'] ); ?>"
+											data-desc="<?php echo esc_attr( $cover_info['description'] ); ?>"
+										>
+											<span class="rw2p-cover-dd-card-thumb <?php echo $is_landscape ? 'is-landscape' : ''; ?>" aria-hidden="true"></span>
+											<span class="rw2p-cover-dd-card-info">
+												<span class="rw2p-cover-dd-card-name"><?php echo esc_html( $cover_info['label'] ); ?></span>
+											</span>
+											<span class="rw2p-cover-dd-check" aria-hidden="true"><span class="dashicons dashicons-yes"></span></span>
+										</button>
 									<?php endforeach; ?>
-								</select>
-								<p class="rw2p-muted-small" id="rw2p-cover-design-desc"><?php echo esc_html( $active_desc ); ?></p>
+								</div>
+								<div class="rw2p-cover-dd-foot" id="rw2p-cover-dd-foot"><?php echo esc_html( $active_desc ); ?></div>
 							</div>
-							<div
-								id="rw2p-cover-preview"
-								class="rw2p-cover-mini-preview <?php echo 'landscape' === $settings['paper'] ? 'is-landscape' : ''; ?>"
-								data-resolved="<?php echo esc_attr( $resolved_cover ); ?>"
-								aria-hidden="true"
-							></div>
 						</div>
 					</div>
 				</div>
@@ -915,6 +980,10 @@ class RW2P_Admin {
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_cover_page]" value="1" <?php checked( $settings['show_cover_page'], 1 ); ?> />
 						<span><?php esc_html_e( 'Include cover page', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_header_shop_name]" value="1" <?php checked( ! isset( $settings['show_header_shop_name'] ) || ! empty( $settings['show_header_shop_name'] ), true ); ?> />
+						<span><?php esc_html_e( 'Show shop name in PDF header next to logo (always shown if no logo is set)', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[category_page_break]" value="1" <?php checked( $settings['category_page_break'], 1 ); ?> />
@@ -965,6 +1034,10 @@ class RW2P_Admin {
 			</section>
 
 			<div class="rw2p-save-bar">
+				<p class="rw2p-save-bar-hint">
+					<span class="dashicons dashicons-info-outline" aria-hidden="true"></span>
+					<span><?php esc_html_e( 'Changes apply the next time you generate a catalog.', 'royal-woo2pdf' ); ?></span>
+				</p>
 				<button type="submit" id="rw2p-save-btn" class="rw2p-btn rw2p-btn-primary rw2p-btn-lg">
 					<span class="dashicons dashicons-yes"></span>
 					<span class="rw2p-btn-label"><?php esc_html_e( 'Save Settings', 'royal-woo2pdf' ); ?></span>
@@ -1115,19 +1188,27 @@ class RW2P_Admin {
 								<td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $file['mtime'] ) ); ?></td>
 								<td><?php echo esc_html( size_format( $file['size'], 2 ) ); ?></td>
 								<td class="rw2p-col-actions">
-									<a class="button button-small" href="<?php echo esc_url( $file['url'] ); ?>" target="_blank" rel="noopener noreferrer" download="<?php echo esc_attr( $file['filename'] ); ?>">
-										<?php esc_html_e( 'Download', 'royal-woo2pdf' ); ?>
-									</a>
-									<button type="button" class="button button-small rw2p-copy-btn" data-copy="<?php echo esc_attr( $file['url'] ); ?>">
-										<?php esc_html_e( 'Copy Link', 'royal-woo2pdf' ); ?>
-									</button>
-									<?php if ( empty( $file['is_latest'] ) ) : ?>
-										<button type="button" class="button button-small rw2p-btn-danger-outline rw2p-delete-file" data-file="<?php echo esc_attr( $file['filename'] ); ?>">
-											<?php esc_html_e( 'Delete', 'royal-woo2pdf' ); ?>
+									<div class="rw2p-file-actions">
+										<a class="rw2p-btn rw2p-btn-sm rw2p-btn-ghost" href="<?php echo esc_url( $file['url'] ); ?>" target="_blank" rel="noopener noreferrer" download="<?php echo esc_attr( $file['filename'] ); ?>">
+											<span class="dashicons dashicons-download" aria-hidden="true"></span>
+											<span><?php esc_html_e( 'Download', 'royal-woo2pdf' ); ?></span>
+										</a>
+										<button type="button" class="rw2p-btn rw2p-btn-sm rw2p-btn-ghost rw2p-copy-btn" data-copy="<?php echo esc_attr( $file['url'] ); ?>">
+											<span class="dashicons dashicons-admin-links" aria-hidden="true"></span>
+											<span><?php esc_html_e( 'Copy Link', 'royal-woo2pdf' ); ?></span>
 										</button>
-									<?php else : ?>
-										<span class="rw2p-protected-note"><?php esc_html_e( 'Protected', 'royal-woo2pdf' ); ?></span>
-									<?php endif; ?>
+										<?php if ( empty( $file['is_latest'] ) ) : ?>
+											<button type="button" class="rw2p-btn rw2p-btn-sm rw2p-btn-danger-outline rw2p-delete-file" data-file="<?php echo esc_attr( $file['filename'] ); ?>">
+												<span class="dashicons dashicons-trash" aria-hidden="true"></span>
+												<span class="rw2p-btn-label"><?php esc_html_e( 'Delete', 'royal-woo2pdf' ); ?></span>
+											</button>
+										<?php else : ?>
+											<span class="rw2p-protected-note">
+												<span class="dashicons dashicons-lock" aria-hidden="true"></span>
+												<span><?php esc_html_e( 'Protected', 'royal-woo2pdf' ); ?></span>
+											</span>
+										<?php endif; ?>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -1143,9 +1224,33 @@ class RW2P_Admin {
 	 * Render the Help tab.
 	 *
 	 * @param string $latest_url Permanent latest.pdf URL.
+	 * @param array  $settings   Saved plugin settings.
+	 * @param array  $last_meta  Last generation metadata.
 	 * @return void
 	 */
-	private static function render_help_tab( $latest_url ) {
+	private static function render_help_tab( $latest_url, $settings = array(), $last_meta = array() ) {
+		$primary_color = isset( $settings['primary_color'] ) ? sanitize_hex_color( $settings['primary_color'] ) : '';
+		if ( ! $primary_color ) {
+			$primary_color = '#14532d';
+		}
+
+		$latest_exists = RW2P_Storage::latest_exists();
+		$preview_url   = $latest_url;
+		$mtime         = $latest_exists ? (int) @filemtime( RW2P_Storage::get_latest_path() ) : 0; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( $mtime > 0 ) {
+			$preview_url = add_query_arg( 'v', $mtime, $preview_url );
+		}
+
+		$date_text = '';
+		if ( is_array( $last_meta ) && ! empty( $last_meta['display_date'] ) ) {
+			$date_text = $last_meta['display_date'];
+		} elseif ( $mtime > 0 ) {
+			$date_text = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $mtime );
+		} else {
+			$date_text = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
+		}
+
+		$icon_svg = RW2P_Shortcode::get_icon_svg();
 		?>
 		<div class="rw2p-help-grid">
 			<section class="rw2p-card">
@@ -1155,18 +1260,84 @@ class RW2P_Admin {
 				<p><?php esc_html_e( 'Add a styled download button anywhere on your site (uses your primary color, zero jQuery):', 'royal-woo2pdf' ); ?></p>
 				<div class="rw2p-code-box">
 					<code>[royal_woo2pdf_download]</code>
-					<button type="button" class="button button-small rw2p-copy-btn" data-copy="[royal_woo2pdf_download]"><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></button>
+					<button type="button" class="rw2p-btn rw2p-btn-sm rw2p-btn-ghost rw2p-copy-btn" data-copy="[royal_woo2pdf_download]">
+						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+						<span><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></span>
+					</button>
 				</div>
 				<p><?php esc_html_e( 'With custom label, date stamp, and extra CSS class:', 'royal-woo2pdf' ); ?></p>
 				<div class="rw2p-code-box">
 					<code>[royal_woo2pdf_download text="Get Price List (PDF)" show_date="yes" class="my-btn"]</code>
-					<button type="button" class="button button-small rw2p-copy-btn" data-copy='[royal_woo2pdf_download text="Get Price List (PDF)" show_date="yes" class="my-btn"]'><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></button>
+					<button type="button" class="rw2p-btn rw2p-btn-sm rw2p-btn-ghost rw2p-copy-btn" data-copy='[royal_woo2pdf_download text="Get Price List (PDF)" show_date="yes" class="my-btn"]'>
+						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+						<span><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></span>
+					</button>
 				</div>
 				<ul class="rw2p-help-list">
 					<li><strong>text</strong> - <?php esc_html_e( 'Button label (default: Download Catalog (PDF)).', 'royal-woo2pdf' ); ?></li>
 					<li><strong>show_date</strong> - <?php esc_html_e( 'Set yes to show "Updated: <date>" under the button.', 'royal-woo2pdf' ); ?></li>
 					<li><strong>class</strong> - <?php esc_html_e( 'Optional custom CSS class names.', 'royal-woo2pdf' ); ?></li>
 				</ul>
+				<div class="rw2p-shortcode-preview">
+					<div class="rw2p-shortcode-preview-head">
+						<span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+						<span><?php esc_html_e( 'Button Preview', 'royal-woo2pdf' ); ?></span>
+					</div>
+					<div class="rw2p-shortcode-preview-grid">
+						<div class="rw2p-shortcode-preview-item">
+							<span class="rw2p-shortcode-preview-label"><?php esc_html_e( 'Default', 'royal-woo2pdf' ); ?></span>
+							<div class="rw2p-download-wrap rw2p-shortcode-preview-wrap" style="--rw2p-primary:<?php echo esc_attr( $primary_color ); ?>;">
+								<?php if ( $latest_exists ) : ?>
+									<a class="rw2p-download-btn" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener noreferrer" download="latest.pdf">
+										<?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										<span><?php esc_html_e( 'Download Catalog (PDF)', 'royal-woo2pdf' ); ?></span>
+									</a>
+								<?php else : ?>
+									<span class="rw2p-download-btn" role="presentation">
+										<?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										<span><?php esc_html_e( 'Download Catalog (PDF)', 'royal-woo2pdf' ); ?></span>
+									</span>
+								<?php endif; ?>
+							</div>
+						</div>
+						<div class="rw2p-shortcode-preview-item">
+							<span class="rw2p-shortcode-preview-label"><?php esc_html_e( 'Custom text & date', 'royal-woo2pdf' ); ?></span>
+							<div class="rw2p-download-wrap rw2p-shortcode-preview-wrap" style="--rw2p-primary:<?php echo esc_attr( $primary_color ); ?>;">
+								<?php if ( $latest_exists ) : ?>
+									<a class="rw2p-download-btn" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener noreferrer" download="latest.pdf">
+										<?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										<span><?php esc_html_e( 'Get Price List (PDF)', 'royal-woo2pdf' ); ?></span>
+									</a>
+								<?php else : ?>
+									<span class="rw2p-download-btn" role="presentation">
+										<?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										<span><?php esc_html_e( 'Get Price List (PDF)', 'royal-woo2pdf' ); ?></span>
+									</span>
+								<?php endif; ?>
+								<span class="rw2p-download-date">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %s: formatted catalog update date */
+											__( 'Updated: %s', 'royal-woo2pdf' ),
+											$date_text
+										)
+									);
+									?>
+								</span>
+							</div>
+						</div>
+					</div>
+					<p class="rw2p-shortcode-preview-note">
+						<?php
+						if ( $latest_exists ) {
+							esc_html_e( 'Live preview using your primary color from Settings. Click either button to download latest.pdf.', 'royal-woo2pdf' );
+						} else {
+							esc_html_e( 'Live preview using your primary color from Settings. Generate your first catalog so visitors can see this button on the frontend.', 'royal-woo2pdf' );
+						}
+						?>
+					</p>
+				</div>
 			</section>
 
 			<section class="rw2p-card">
@@ -1177,7 +1348,10 @@ class RW2P_Admin {
 				<p><strong><?php esc_html_e( 'Permanent Public URL:', 'royal-woo2pdf' ); ?></strong></p>
 				<div class="rw2p-code-box">
 					<code><?php echo esc_url( $latest_url ); ?></code>
-					<button type="button" class="button button-small rw2p-copy-btn" data-copy="<?php echo esc_attr( $latest_url ); ?>"><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></button>
+					<button type="button" class="rw2p-btn rw2p-btn-sm rw2p-btn-ghost rw2p-copy-btn" data-copy="<?php echo esc_attr( $latest_url ); ?>">
+						<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+						<span><?php esc_html_e( 'Copy', 'royal-woo2pdf' ); ?></span>
+					</button>
 				</div>
 				<p class="rw2p-muted-small">
 					<?php esc_html_e( 'Share this URL on Facebook, WhatsApp, or email. Every time you regenerate the catalog, latest.pdf is replaced atomically while keeping your older dated archives.', 'royal-woo2pdf' ); ?>
@@ -1419,7 +1593,7 @@ class RW2P_Admin {
 						);
 						?>
 					</p>
-					<p style="margin-top:10px;">
+					<p class="rw2p-about-note-action">
 						<a class="rw2p-btn rw2p-btn-ghost rw2p-js-tab-link" data-tab-target="changelog" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=changelog' ) ); ?>">
 							<span class="dashicons dashicons-backup"></span>
 							<span><?php esc_html_e( 'View Changelog', 'royal-woo2pdf' ); ?></span>

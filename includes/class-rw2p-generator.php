@@ -104,6 +104,80 @@ class RW2P_Generator {
 	}
 
 	/**
+	 * Convert Bengali digits to ASCII digits for URLs and phone links.
+	 *
+	 * @param string|int|float $value Input value.
+	 * @return string
+	 */
+	public static function to_ascii_numerals( $value ) {
+		static $bn = array( '০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯' );
+		static $en = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
+		return str_replace( $bn, $en, (string) $value );
+	}
+
+	/**
+	 * Build a clean tel: URI from a phone number string.
+	 *
+	 * @param string $phone Phone number from settings.
+	 * @return string tel: URI or empty string when no digits exist.
+	 */
+	public static function build_tel_url( $phone ) {
+		$normalized = trim( self::to_ascii_numerals( (string) $phone ) );
+		if ( '' === $normalized ) {
+			return '';
+		}
+		$has_plus = ( 0 === strpos( $normalized, '+' ) );
+		$digits   = preg_replace( '/\D+/', '', $normalized );
+		if ( '' === $digits ) {
+			return '';
+		}
+		return 'tel:' . ( $has_plus ? '+' : '' ) . $digits;
+	}
+
+	/**
+	 * Build a clean wa.me chat URL from a WhatsApp number string.
+	 *
+	 * @param string $whatsapp_number WhatsApp number from settings.
+	 * @return string HTTPS wa.me URL or empty string when no digits exist.
+	 */
+	public static function build_whatsapp_url( $whatsapp_number ) {
+		$digits = preg_replace( '/\D+/', '', self::to_ascii_numerals( (string) $whatsapp_number ) );
+		if ( '' === $digits ) {
+			return '';
+		}
+		return 'https://wa.me/' . $digits;
+	}
+
+	/**
+	 * Truncate text cleanly at a UTF-8 word boundary.
+	 *
+	 * @param string $text      Cleaned plain text.
+	 * @param int    $max_chars Maximum characters (0 = keep full text).
+	 * @return string
+	 */
+	public static function truncate_words( $text, $max_chars = 110 ) {
+		$text      = trim( (string) $text );
+		$max_chars = absint( $max_chars );
+		if ( '' === $text || 0 === $max_chars || mb_strlen( $text, 'UTF-8' ) <= $max_chars ) {
+			return $text;
+		}
+
+		$limit   = max( 1, $max_chars - 3 );
+		$snippet = mb_substr( $text, 0, $limit, 'UTF-8' );
+		$next    = mb_substr( $text, $limit, 1, 'UTF-8' );
+
+		// Backtrack to the last space so words are never chopped mid-word.
+		if ( '' !== $next && ! preg_match( '/\s/u', $next ) ) {
+			$last_space = mb_strrpos( $snippet, ' ', 0, 'UTF-8' );
+			if ( false !== $last_space && $last_space >= (int) floor( $limit * 0.5 ) ) {
+				$snippet = mb_substr( $snippet, 0, $last_space, 'UTF-8' );
+			}
+		}
+
+		return rtrim( $snippet, " \t\n\r\0\x0B.,;:-" ) . '...';
+	}
+
+	/**
 	 * Build a wa.me order URL for a product item.
 	 *
 	 * @param array  $item             Product item data (name, sku, price_text, url).
@@ -112,8 +186,8 @@ class RW2P_Generator {
 	 * @return string URL or empty string if WhatsApp number has no digits.
 	 */
 	public static function build_whatsapp_order_url( $item, $whatsapp_number, $message_template = '' ) {
-		$digits = preg_replace( '/\D+/', '', (string) $whatsapp_number );
-		if ( '' === $digits ) {
+		$base_url = self::build_whatsapp_url( $whatsapp_number );
+		if ( '' === $base_url ) {
 			return '';
 		}
 
@@ -134,7 +208,7 @@ class RW2P_Generator {
 			$template
 		);
 
-		return 'https://wa.me/' . $digits . '?text=' . rawurlencode( $msg );
+		return $base_url . '?text=' . rawurlencode( $msg );
 	}
 
 	/**
@@ -200,6 +274,8 @@ class RW2P_Generator {
 				__( 'Could not load the mPDF class. Please reinstall the plugin from the release ZIP.', 'royal-woo2pdf' )
 			);
 		}
+
+		require_once RW2P_PLUGIN_DIR . 'includes/class-rw2p-mpdf.php';
 
 		$dir_check = RW2P_Storage::ensure_output_dir();
 		if ( is_wp_error( $dir_check ) ) {
@@ -528,7 +604,7 @@ class RW2P_Generator {
 			wp_mkdir_p( $temp_dir );
 		}
 
-		$mpdf = new \Mpdf\Mpdf(
+		$mpdf = new RW2P_Mpdf(
 			array(
 				'mode'              => 'utf-8',
 				'format'            => $format,
@@ -888,9 +964,8 @@ class RW2P_Generator {
 
 		$clean_desc = wp_strip_all_tags( strip_shortcodes( (string) $short_desc ) );
 		$clean_desc = preg_replace( '/\s+/u', ' ', trim( $clean_desc ) );
-		if ( mb_strlen( $clean_desc, 'UTF-8' ) > 110 ) {
-			$clean_desc = mb_substr( $clean_desc, 0, 107, 'UTF-8' ) . '...';
-		}
+		$max_desc   = isset( $this->settings['short_desc_length'] ) ? absint( $this->settings['short_desc_length'] ) : 110;
+		$clean_desc = self::truncate_words( $clean_desc, $max_desc );
 
 		$image_size = ! empty( $this->settings['image_size'] ) ? $this->settings['image_size'] : 'medium';
 		$image_path = '';
@@ -959,9 +1034,16 @@ class RW2P_Generator {
 			'call_price'   => true,
 		);
 
+		$show_discounted = ! isset( $this->settings['show_discounted_price'] ) || ! empty( $this->settings['show_discounted_price'] );
+
 		if ( $product->is_type( 'variable' ) ) {
-			$min_price = $product->get_variation_price( 'min', true );
-			$max_price = $product->get_variation_price( 'max', true );
+			if ( $show_discounted ) {
+				$min_price = $product->get_variation_price( 'min', true );
+				$max_price = $product->get_variation_price( 'max', true );
+			} else {
+				$min_price = $product->get_variation_regular_price( 'min', true );
+				$max_price = $product->get_variation_regular_price( 'max', true );
+			}
 
 			if ( '' === $min_price && '' === $max_price ) {
 				return $result;
@@ -978,7 +1060,7 @@ class RW2P_Generator {
 			}
 
 			// Compute max discount across variable children if on sale.
-			if ( $product->is_on_sale() && ! empty( $this->settings['show_discount_badge'] ) ) {
+			if ( $show_discounted && $product->is_on_sale() && ! empty( $this->settings['show_discount_badge'] ) ) {
 				$max_pct = 0;
 				$prices  = $product->get_variation_prices( true );
 				if ( ! empty( $prices['regular_price'] ) && ! empty( $prices['sale_price'] ) ) {
@@ -1013,6 +1095,13 @@ class RW2P_Generator {
 		$sale_val    = ( '' !== $raw_sale ) ? (float) $raw_sale : 0.0;
 
 		$result['call_price'] = false;
+
+		if ( ! $show_discounted ) {
+			$display_val          = ( $regular_val > 0 ) ? $regular_val : $price_val;
+			$result['price_text'] = $this->format_plain_price( wc_get_price_to_display( $product, array( 'price' => $display_val ) ) );
+			return $result;
+		}
+
 		$result['price_text'] = $this->format_plain_price( wc_get_price_to_display( $product, array( 'price' => $price_val ) ) );
 
 		if ( $product->is_on_sale() && $regular_val > 0 && $sale_val > 0 && $sale_val < $regular_val ) {
@@ -1293,10 +1382,15 @@ class RW2P_Generator {
 			color: inherit;
 			text-decoration: none;
 		}
-		.rw2p-header-table {
+		.rw2p-header-wrap {
 			width: 100%;
 			border-bottom: 2px solid {$p};
 			padding-bottom: 5px;
+		}
+		.rw2p-header-table {
+			width: 100%;
+			border-collapse: collapse;
+			border-spacing: 0;
 		}
 		.rw2p-header-shop {
 			font-size: 11.5pt;
@@ -1307,22 +1401,46 @@ class RW2P_Generator {
 		.rw2p-header-meta {
 			font-size: 7.5pt;
 			color: {$muted};
-			line-height: 1.3;
+			line-height: 1.35;
+		}
+		.rw2p-header-meta a {
+			color: {$p};
+			text-decoration: none;
 		}
 		.rw2p-header-logo {
 			max-height: 28px;
 			max-width: 110px;
 		}
-		.rw2p-footer-table {
+		.rw2p-header-logo-only {
+			max-height: 32px;
+			max-width: 130px;
+		}
+		.rw2p-footer-wrap {
 			width: 100%;
 			border-top: 1px solid {$brd};
 			padding-top: 4px;
-			font-size: 7.2pt;
+		}
+		.rw2p-footer-table {
+			width: 100%;
+			border-collapse: collapse;
+			border-spacing: 0;
+			font-size: 7pt;
 			color: {$muted};
+			line-height: 1.32;
+		}
+		.rw2p-footer-contact {
+			font-size: 7pt;
+			color: {$muted};
+			line-height: 1.32;
+		}
+		.rw2p-footer-contact a {
+			color: {$p};
+			text-decoration: none;
 		}
 		.rw2p-footer-note {
-			font-size: 6.8pt;
+			font-size: 6.7pt;
 			color: {$muted};
+			line-height: 1.3;
 		}
 		.rw2p-footer-page {
 			font-size: 7.5pt;

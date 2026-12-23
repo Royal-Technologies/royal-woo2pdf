@@ -52,25 +52,16 @@ $logo_sidebar = $has_logo
 	? '<table cellpadding="0" cellspacing="0" align="center" style="margin:0 auto; background:#ffffff; border-radius:6px;"><tr><td style="padding:8px 10px; text-align:center; vertical-align:middle;"><img class="rw2p-cover-logo-side" src="' . esc_attr( $logo_path ) . '" alt="" style="max-width:30mm; max-height:30mm;" /></td></tr></table>'
 	: '';
 
-// Build contact segments.
-$contact_primary = array();
-if ( '' !== $phone ) {
-	$contact_primary[] = '<strong>' . esc_html__( 'Phone:', 'royal-woo2pdf' ) . '</strong> ' . esc_html( $phone );
-}
-if ( '' !== $whatsapp ) {
-	$contact_primary[] = '<strong>' . esc_html__( 'WhatsApp:', 'royal-woo2pdf' ) . '</strong> ' . esc_html( $whatsapp );
-}
+// Build contact segments (rendered as clickable links inside $render_contact_rows).
+$phone_url    = '' !== $phone ? RW2P_Generator::build_tel_url( $phone ) : '';
+$whatsapp_url = '' !== $whatsapp ? RW2P_Generator::build_whatsapp_url( $whatsapp ) : '';
 
-$contact_links = array();
-if ( '' !== $email ) {
-	$contact_links[] = '<strong>' . esc_html__( 'Email:', 'royal-woo2pdf' ) . '</strong> ' . esc_html( $email );
-}
 $website_display = '';
 if ( '' !== $website ) {
 	$website_display = preg_replace( '#^https?://#', '', untrailingslashit( $website ) );
 }
 
-$has_contact = ( '' !== $address || ! empty( $contact_primary ) || ! empty( $contact_links ) || '' !== $website_display );
+$has_contact = ( '' !== $address || '' !== $phone || '' !== $whatsapp || '' !== $email || '' !== $website_display );
 
 $date_label = sprintf(
 	/* translators: %s: formatted date */
@@ -83,26 +74,47 @@ $edition_label = sprintf(
 	$display_date
 );
 
-$render_contact_rows = static function ( $label_color, $value_color, $sep_color, $link_color = '' ) use ( $address, $contact_primary, $contact_links, $website, $website_display ) {
+$render_contact_rows = static function ( $label_color, $value_color, $sep_color, $link_color = '' ) use ( $address, $phone, $phone_url, $whatsapp, $whatsapp_url, $email, $website, $website_display ) {
 	if ( '' === $link_color ) {
 		$link_color = $value_color;
 	}
-	$rows = array();
+	$link_style = 'color:' . esc_attr( $link_color ) . '; text-decoration:none;';
+	$rows       = array();
+
 	if ( '' !== $address ) {
 		$rows[] = '<span style="color:' . esc_attr( $label_color ) . ';"><strong>' . esc_html__( 'Address:', 'royal-woo2pdf' ) . '</strong></span> <span style="color:' . esc_attr( $value_color ) . ';">' . esc_html( preg_replace( '/\s+/u', ' ', $address ) ) . '</span>';
 	}
-	if ( ! empty( $contact_primary ) ) {
-		$line = implode( ' <span style="color:' . esc_attr( $sep_color ) . ';">&nbsp;|&nbsp;</span> ', $contact_primary );
+
+	$primary_items = array();
+	if ( '' !== $phone ) {
+		$p_val           = '' !== $phone_url
+			? '<a href="' . esc_url( $phone_url, array( 'tel' ) ) . '" style="' . $link_style . '">' . esc_html( $phone ) . '</a>'
+			: esc_html( $phone );
+		$primary_items[] = '<strong>' . esc_html__( 'Phone:', 'royal-woo2pdf' ) . '</strong> ' . $p_val;
+	}
+	if ( '' !== $whatsapp ) {
+		$w_val           = '' !== $whatsapp_url
+			? '<a href="' . esc_url( $whatsapp_url ) . '" style="' . $link_style . '">' . esc_html( $whatsapp ) . '</a>'
+			: esc_html( $whatsapp );
+		$primary_items[] = '<strong>' . esc_html__( 'WhatsApp:', 'royal-woo2pdf' ) . '</strong> ' . $w_val;
+	}
+	if ( ! empty( $primary_items ) ) {
+		$line   = implode( ' <span style="color:' . esc_attr( $sep_color ) . ';">&nbsp;|&nbsp;</span> ', $primary_items );
 		$rows[] = '<span style="color:' . esc_attr( $value_color ) . ';">' . $line . '</span>';
 	}
-	$links_line = $contact_links;
+
+	$links_line = array();
+	if ( '' !== $email ) {
+		$links_line[] = '<strong>' . esc_html__( 'Email:', 'royal-woo2pdf' ) . '</strong> <a href="' . esc_url( 'mailto:' . $email, array( 'mailto' ) ) . '" style="' . $link_style . '">' . esc_html( $email ) . '</a>';
+	}
 	if ( '' !== $website_display ) {
-		$links_line[] = '<strong>' . esc_html__( 'Web:', 'royal-woo2pdf' ) . '</strong> <a href="' . esc_url( $website ) . '" style="color:' . esc_attr( $link_color ) . '; text-decoration:none;">' . esc_html( $website_display ) . '</a>';
+		$links_line[] = '<strong>' . esc_html__( 'Web:', 'royal-woo2pdf' ) . '</strong> <a href="' . esc_url( $website ) . '" style="' . $link_style . '">' . esc_html( $website_display ) . '</a>';
 	}
 	if ( ! empty( $links_line ) ) {
-		$line = implode( ' <span style="color:' . esc_attr( $sep_color ) . ';">&nbsp;|&nbsp;</span> ', $links_line );
+		$line   = implode( ' <span style="color:' . esc_attr( $sep_color ) . ';">&nbsp;|&nbsp;</span> ', $links_line );
 		$rows[] = '<span style="color:' . esc_attr( $value_color ) . ';">' . $line . '</span>';
 	}
+
 	return implode( '<br />', $rows );
 };
 

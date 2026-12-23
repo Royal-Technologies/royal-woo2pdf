@@ -1,5 +1,7 @@
 # Royal Woo2PDF - PDF Catalog
 
+![Royal Woo2PDF - Product Catalog & Price List for WooCommerce](assets/images/banner-1544x500.png)
+
 Generate printable PDF product catalogs and price lists directly from your WooCommerce store with full Bengali font support, multiple visual templates, color presets, atomic file saving, a permanent `latest.pdf` link, WP-Cron automation, and a lightweight download shortcode.
 
 **100% Free & Open Source (GPL-2.0-or-later).** No license key, no locked features, no Pro upsell, no tracking, no external PDF API, and no account required. Everything runs on your own server.
@@ -44,14 +46,6 @@ Generate printable PDF product catalogs and price lists directly from your WooCo
 - **WordPress Security Standards:** Capability (`manage_woocommerce` / `manage_options`) and nonce checks on every form and AJAX handler, strict input sanitization, output escaping, and strict dated-filename validation on deletion.
 - **Clean Uninstall:** Removes saved options, transients, and scheduled cron events while preserving `wp-content/uploads/royal-woo2pdf/` so shared links stay online.
 - **Translation Ready:** Includes `languages/royal-woo2pdf.pot` using the `royal-woo2pdf` text domain.
-
-## Screenshots
-
-1. `screenshot-1.png` - Generate tab with animated header, live summary cards, and permanent `latest.pdf` link.
-2. `screenshot-2.png` - Settings tab with visual catalog template selector and color palette presets.
-3. `screenshot-3.png` - Generated Grid layout PDF with Bengali text, cover page, header, and footer.
-4. `screenshot-4.png` - Generated Price List layout PDF with compact rows and thumbnails.
-5. `screenshot-5.png` - Files history tab with protected `latest.pdf` and dated archives.
 
 ## Installation (from Release ZIP)
 

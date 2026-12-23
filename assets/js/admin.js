@@ -191,6 +191,9 @@
 		}
 		if (summary.primary_color) {
 			$('#rw2p-kpi-primary-dot').css('background', summary.primary_color);
+			$('.rw2p-shortcode-preview-wrap').each(function () {
+				this.style.setProperty('--rw2p-primary', summary.primary_color);
+			});
 		}
 		if (summary.accent_color) {
 			$('#rw2p-kpi-accent-dot').css('background', summary.accent_color);
@@ -396,6 +399,18 @@
 			}
 		});
 
+		// Dim sale-dependent toggles when discounted price display is disabled (keep values intact).
+		function updateDiscountedPriceControls() {
+			var $cb = $('input[name="rw2p_settings[show_discounted_price]"]');
+			if (!$cb.length) {
+				return;
+			}
+			var enabled = $cb.is(':checked');
+			$('.rw2p-toggle-sale-dep').toggleClass('is-disabled', !enabled);
+		}
+		$(document).on('change', 'input[name="rw2p_settings[show_discounted_price]"]', updateDiscountedPriceControls);
+		updateDiscountedPriceControls();
+
 		// Visual template card selection.
 		$(document).on('change', '.rw2p-tpl-option input[type="radio"]', function () {
 			$('.rw2p-tpl-option').removeClass('is-selected');
@@ -550,6 +565,24 @@
 			return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%">' + body + '</svg>';
 		}
 
+		function setCoverDropdownOpen(open) {
+			var $dd = $('#rw2p-cover-dd');
+			var $trigger = $('#rw2p-cover-dd-trigger');
+			var $menu = $('#rw2p-cover-dd-menu');
+			if (!$dd.length) {
+				return;
+			}
+			var enabled = $('input[name="rw2p_settings[show_cover_page]"]').is(':checked');
+			var shouldOpen = !!open && enabled;
+			$dd.toggleClass('is-open', shouldOpen);
+			$trigger.attr('aria-expanded', shouldOpen ? 'true' : 'false');
+			$menu.prop('hidden', !shouldOpen);
+			if (shouldOpen) {
+				var activeDesc = $menu.find('.rw2p-cover-dd-item.is-selected').data('desc') || $('#rw2p-cover-design-desc').text();
+				$('#rw2p-cover-dd-foot').text(activeDesc);
+			}
+		}
+
 		function updateCoverMiniPreview() {
 			var $select = $('#rw2p_cover_design');
 			var $preview = $('#rw2p-cover-preview');
@@ -557,21 +590,89 @@
 				return;
 			}
 			var selected = $select.val() || 'auto';
-			var desc = $select.find('option:selected').data('desc') || '';
+			var $selectedOpt = $select.find('option:selected');
+			var label = $.trim($selectedOpt.text()) || '';
+			var desc = $selectedOpt.data('desc') || '';
 			var tpl = $('.rw2p-tpl-option input[type="radio"]:checked').val() || 'classic';
 			var primary = $('#rw2p_primary_color').val() || '#14532d';
 			var accent = $('#rw2p_accent_color').val() || '#d97706';
+			$('.rw2p-shortcode-preview-wrap').each(function () {
+				this.style.setProperty('--rw2p-primary', primary);
+			});
 			var isLandscape = $('#rw2p_paper').val() === 'landscape';
 			var enabled = $('input[name="rw2p_settings[show_cover_page]"]').is(':checked');
 			var resolved = resolveCoverDesign(selected, tpl);
 
+			$('#rw2p-cover-dd-label').text(label);
 			$('#rw2p-cover-design-desc').text(desc);
+			$('#rw2p-cover-dd-foot').text(desc);
 			$('#rw2p-cover-design-wrap').toggleClass('is-disabled', !enabled);
+			$('#rw2p-cover-dd-trigger').prop('disabled', !enabled);
+			if (!enabled) {
+				setCoverDropdownOpen(false);
+			}
+
 			$preview
 				.toggleClass('is-landscape', isLandscape)
 				.attr('data-resolved', resolved)
 				.html(buildCoverPreviewSvg(resolved, primary, accent, isLandscape));
+
+			// Refresh all live SVG thumbnails inside the dropdown menu.
+			$('#rw2p-cover-dd-menu .rw2p-cover-dd-item').each(function () {
+				var $item = $(this);
+				var val = $item.attr('data-value') || 'auto';
+				var itemResolved = resolveCoverDesign(val, tpl);
+				var isSel = (val === selected);
+				$item
+					.toggleClass('is-selected', isSel)
+					.attr('aria-selected', isSel ? 'true' : 'false')
+					.attr('data-resolved', itemResolved);
+				$item.find('.rw2p-cover-dd-card-thumb')
+					.toggleClass('is-landscape', isLandscape)
+					.html(buildCoverPreviewSvg(itemResolved, primary, accent, isLandscape));
+			});
 		}
+
+		// Custom dropdown interactions.
+		$(document).on('click', '#rw2p-cover-dd-trigger', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			var isOpen = $('#rw2p-cover-dd').hasClass('is-open');
+			setCoverDropdownOpen(!isOpen);
+		});
+
+		$(document).on('click', '.rw2p-cover-dd-item', function (e) {
+			e.preventDefault();
+			var val = $(this).attr('data-value') || 'auto';
+			$('#rw2p_cover_design').val(val).trigger('change');
+			setCoverDropdownOpen(false);
+			$('#rw2p-cover-dd-trigger').trigger('focus');
+		});
+
+		$(document).on('mouseenter focus', '.rw2p-cover-dd-item', function () {
+			var desc = $(this).data('desc') || '';
+			if (desc) {
+				$('#rw2p-cover-dd-foot').text(desc);
+			}
+		});
+
+		$(document).on('mouseleave', '#rw2p-cover-dd-menu .rw2p-cover-dd-grid', function () {
+			var activeDesc = $('#rw2p-cover-dd-menu .rw2p-cover-dd-item.is-selected').data('desc') || '';
+			$('#rw2p-cover-dd-foot').text(activeDesc);
+		});
+
+		$(document).on('click', function (e) {
+			if ($('#rw2p-cover-dd').hasClass('is-open') && !$(e.target).closest('#rw2p-cover-dd').length) {
+				setCoverDropdownOpen(false);
+			}
+		});
+
+		$(document).on('keydown', function (e) {
+			if (e.key === 'Escape' && $('#rw2p-cover-dd').hasClass('is-open')) {
+				setCoverDropdownOpen(false);
+				$('#rw2p-cover-dd-trigger').trigger('focus');
+			}
+		});
 
 		$(document).on('change', '#rw2p_cover_design, #rw2p_paper, input[name="rw2p_settings[show_cover_page]"]', updateCoverMiniPreview);
 		$(document).on('change input', '#rw2p_primary_color, #rw2p_accent_color', updateCoverMiniPreview);
@@ -821,8 +922,23 @@
 					return;
 				}
 
-				var originalBtnText = $btn.text();
-				$btn.prop('disabled', true).text(i18n.deleting || 'Deleting...');
+				var $btnLabel = $btn.find('.rw2p-btn-label');
+				var originalBtnText = $btnLabel.length ? $btnLabel.text() : $btn.text();
+				$btn.prop('disabled', true);
+				if ($btnLabel.length) {
+					$btnLabel.text(i18n.deleting || 'Deleting...');
+				} else {
+					$btn.text(i18n.deleting || 'Deleting...');
+				}
+
+				function restoreDeleteBtn() {
+					$btn.prop('disabled', false);
+					if ($btnLabel.length) {
+						$btnLabel.text(originalBtnText);
+					} else {
+						$btn.text(originalBtnText);
+					}
+				}
 
 				$.post(cfg.ajaxUrl, {
 					action: 'rw2p_delete_file',
@@ -858,7 +974,7 @@
 								text: msg,
 								showConfirmButton: true
 							});
-							$btn.prop('disabled', false).text(originalBtnText);
+							restoreDeleteBtn();
 						}
 					})
 					.fail(function (xhr) {
@@ -872,7 +988,7 @@
 							text: msg,
 							showConfirmButton: true
 						});
-						$btn.prop('disabled', false).text(originalBtnText);
+						restoreDeleteBtn();
 					});
 			});
 		});

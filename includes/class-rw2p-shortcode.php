@@ -39,6 +39,15 @@ class RW2P_Shortcode {
 	}
 
 	/**
+	 * Return the download icon SVG used by the shortcode button and admin preview.
+	 *
+	 * @return string
+	 */
+	public static function get_icon_svg() {
+		return '<svg class="rw2p-btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+	}
+
+	/**
 	 * Render [royal_woo2pdf_download].
 	 *
 	 * Supported attributes:
@@ -125,7 +134,7 @@ class RW2P_Shortcode {
 			}
 		}
 
-		$icon_svg = '<svg class="rw2p-btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+		$icon_svg = self::get_icon_svg();
 
 		return sprintf(
 			'<div class="rw2p-download-wrap" style="--rw2p-primary:%1$s;"><a class="%2$s" href="%3$s" target="_blank" rel="noopener noreferrer" download="latest.pdf">%4$s<span>%5$s</span></a>%6$s</div>',
