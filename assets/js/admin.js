@@ -273,6 +273,10 @@
 			}
 			e.preventDefault();
 			switchTab(target, true);
+			// Release stuck focus ring after mouse click while preserving keyboard navigation.
+			if (e.originalEvent && e.originalEvent.detail > 0 && typeof this.blur === 'function') {
+				this.blur();
+			}
 		});
 
 		window.addEventListener('popstate', function () {
@@ -410,6 +414,25 @@
 		}
 		$(document).on('change', 'input[name="rw2p_settings[show_discounted_price]"]', updateDiscountedPriceControls);
 		updateDiscountedPriceControls();
+
+		// Toggle Table of Contents Style dropdown based on checkbox.
+		function updateTocControls() {
+			var $cb = $('input[name="rw2p_settings[show_toc_page]"]');
+			var $select = $('#rw2p_toc_style');
+			var $wrap = $('#rw2p-toc-style-wrap');
+			if (!$cb.length || !$select.length) {
+				return;
+			}
+			var enabled = $cb.is(':checked');
+			$wrap.toggleClass('is-disabled', !enabled);
+			$select.attr('aria-disabled', enabled ? 'false' : 'true');
+			var desc = $select.find('option:selected').data('desc') || '';
+			if (desc) {
+				$('#rw2p-toc-style-desc').text(desc);
+			}
+		}
+		$(document).on('change', 'input[name="rw2p_settings[show_toc_page]"], #rw2p_toc_style', updateTocControls);
+		updateTocControls();
 
 		// Visual template card selection.
 		$(document).on('change', '.rw2p-tpl-option input[type="radio"]', function () {

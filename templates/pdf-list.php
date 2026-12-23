@@ -24,6 +24,7 @@ $show_disc    = ! empty( $settings['show_discount_badge'] );
 $show_new     = ! empty( $settings['show_new_badge'] );
 $show_feat    = ! empty( $settings['show_featured_badge'] );
 $enable_links = ! isset( $settings['enable_product_links'] ) || ! empty( $settings['enable_product_links'] );
+$show_qr      = ! empty( $settings['show_product_qr'] );
 $show_wa      = ! empty( $settings['show_whatsapp_order_link'] );
 $use_bn       = ! empty( $settings['use_bangla_numerals'] );
 $show_thead   = ! isset( $show_thead ) || ! empty( $show_thead );
@@ -45,6 +46,9 @@ $show_thead   = ! isset( $show_thead ) || ! empty( $show_thead );
 				<?php endif; ?>
 				<?php if ( $show_stock ) : ?>
 					<th width="70" style="text-align:center;"><?php esc_html_e( 'Stock', 'royal-woo2pdf' ); ?></th>
+				<?php endif; ?>
+				<?php if ( $show_qr ) : ?>
+					<th width="46" style="text-align:center;"><?php esc_html_e( 'QR', 'royal-woo2pdf' ); ?></th>
 				<?php endif; ?>
 				<th width="120" style="text-align:right;"><?php esc_html_e( 'Price', 'royal-woo2pdf' ); ?></th>
 			</tr>
@@ -113,6 +117,15 @@ $show_thead   = ! isset( $show_thead ) || ! empty( $show_thead );
 							<span class="rw2p-badge-out"><?php esc_html_e( 'Stock Out', 'royal-woo2pdf' ); ?></span>
 						<?php else : ?>
 							<span class="rw2p-badge-in"><?php esc_html_e( 'In Stock', 'royal-woo2pdf' ); ?></span>
+						<?php endif; ?>
+					</td>
+				<?php endif; ?>
+				<?php if ( $show_qr ) : ?>
+					<td width="46" align="center" class="rw2p-list-qr-cell">
+						<?php if ( ! empty( $item['url'] ) ) : ?>
+							<barcode code="<?php echo esc_attr( esc_url_raw( $item['url'] ) ); ?>" type="QR" class="rw2p-qr-code" size="0.40" error="L" disableborder="1" />
+						<?php else : ?>
+							-
 						<?php endif; ?>
 					</td>
 				<?php endif; ?>

@@ -104,11 +104,9 @@ Run `composer install --no-dev` inside the plugin directory to install mPDF into
 These features are planned for future releases and are not included in v26.12.23:
 
 - Multiple catalog profiles (Retail / Wholesale / Dealer with separate files)
-- QR code per product linking to the product page
 - Category-wise separate PDFs
 - Gutenberg block
 - Elementor widget
-- Table of contents page
 - Password-protected wholesale catalog
 
 ## Changelog
@@ -123,6 +121,8 @@ These features are planned for future releases and are not included in v26.12.23
 - Improved Grid product card spacing with table-based badge rows and extra padding/line-height between badges, title, short description, and price box.
 - Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order, applied in both Include and Exclude modes with fallback to WooCommerce order and name.
 - Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.
+- Added optional Table of Contents page right after the cover page with selectable **Classic List** (dotted leaders and page numbers) or **Category Thumbnails** (visual cards with category/first-product image) style, clickable category links, product counts, and accurate page numbers.
+- Added optional offline vector QR code per product linking directly to the product page (powered by bundled `mpdf/qrcode`).
 - Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.
 - Added optional NEW badge (configurable day window) and FEATURED badge for products.
 - Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.

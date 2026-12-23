@@ -41,4 +41,20 @@ class RW2P_Mpdf extends \Mpdf\Mpdf {
 
 		parent::Link( $x, $y, $w, $h, $link );
 	}
+
+	/**
+	 * Return the 1-indexed PDF page number where a named HTML anchor landed.
+	 *
+	 * @param string $anchor Anchor name without leading '#'.
+	 * @return int Page number, or 0 if not recorded.
+	 */
+	public function get_anchor_page( $anchor ) {
+		$name = ltrim( (string) $anchor, '#' );
+		foreach ( array( $name, strtoupper( $name ), strtolower( $name ) ) as $key ) {
+			if ( isset( $this->internallink[ $key ] ) && is_array( $this->internallink[ $key ] ) && ! empty( $this->internallink[ $key ]['PAGE'] ) ) {
+				return (int) $this->internallink[ $key ]['PAGE'];
+			}
+		}
+		return 0;
+	}
 }

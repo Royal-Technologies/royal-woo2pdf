@@ -835,6 +835,10 @@ class RW2P_Admin {
 						<span><?php esc_html_e( 'Clickable product links (image & title link to product page)', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_product_qr]" value="1" <?php checked( ! empty( $settings['show_product_qr'] ), true ); ?> />
+						<span><?php esc_html_e( 'Show QR code per product linking to product page (offline vector QR)', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_whatsapp_order_link]" value="1" <?php checked( $settings['show_whatsapp_order_link'], 1 ); ?> />
 						<span><?php esc_html_e( 'Show "Order on WhatsApp" link (requires WhatsApp number above)', 'royal-woo2pdf' ); ?></span>
 					</label>
@@ -976,10 +980,34 @@ class RW2P_Admin {
 					</div>
 				</div>
 
+				<div class="rw2p-two-col">
+					<?php
+					$toc_styles      = RW2P_Settings::get_toc_styles();
+					$active_toc      = isset( $settings['toc_style'] ) ? $settings['toc_style'] : 'list';
+					$active_toc_desc = isset( $toc_styles[ $active_toc ]['description'] ) ? $toc_styles[ $active_toc ]['description'] : '';
+					$toc_enabled     = ! empty( $settings['show_toc_page'] );
+					?>
+					<div class="rw2p-form-group rw2p-cover-field <?php echo $toc_enabled ? '' : 'is-disabled'; ?>" id="rw2p-toc-style-wrap">
+						<label for="rw2p_toc_style"><?php esc_html_e( 'Table of Contents Style', 'royal-woo2pdf' ); ?></label>
+						<select id="rw2p_toc_style" name="rw2p_settings[toc_style]" aria-disabled="<?php echo $toc_enabled ? 'false' : 'true'; ?>">
+							<?php foreach ( $toc_styles as $toc_slug => $toc_info ) : ?>
+								<option value="<?php echo esc_attr( $toc_slug ); ?>" data-desc="<?php echo esc_attr( $toc_info['description'] ); ?>" <?php selected( $active_toc, $toc_slug ); ?>>
+									<?php echo esc_html( $toc_info['label'] ); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+						<p class="rw2p-muted-small" id="rw2p-toc-style-desc"><?php echo esc_html( $active_toc_desc ); ?></p>
+					</div>
+				</div>
+
 				<div class="rw2p-check-grid">
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_cover_page]" value="1" <?php checked( $settings['show_cover_page'], 1 ); ?> />
 						<span><?php esc_html_e( 'Include cover page', 'royal-woo2pdf' ); ?></span>
+					</label>
+					<label class="rw2p-toggle">
+						<input type="checkbox" name="rw2p_settings[show_toc_page]" value="1" <?php checked( $toc_enabled, true ); ?> />
+						<span><?php esc_html_e( 'Include Table of Contents page (right after cover page)', 'royal-woo2pdf' ); ?></span>
 					</label>
 					<label class="rw2p-toggle">
 						<input type="checkbox" name="rw2p_settings[show_header_shop_name]" value="1" <?php checked( ! isset( $settings['show_header_shop_name'] ) || ! empty( $settings['show_header_shop_name'] ), true ); ?> />
@@ -1459,6 +1487,8 @@ class RW2P_Admin {
 						<li><?php esc_html_e( 'Improved Grid product card spacing with table-based badge rows and roomier padding and line-height so badges, titles, descriptions, and prices never crowd each other.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Added custom category ordering in Settings with drag-and-drop handles, Up/Down move buttons, and Reset Order, applied in both Include and Exclude modes with fallback to WooCommerce order and name.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Added optional PDF category bookmarks (sidebar outline) using native mPDF bookmarks.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional Table of Contents page right after the cover page with selectable Classic List or Category Thumbnails style, clickable category links, product counts, and accurate page numbers.', 'royal-woo2pdf' ); ?></li>
+						<li><?php esc_html_e( 'Added optional offline vector QR code per product linking directly to the product page (powered by bundled mpdf/qrcode).', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Added optional NEW badge (configurable day window) and FEATURED badge for products.', 'royal-woo2pdf' ); ?></li>
 						<li><?php esc_html_e( 'Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.', 'royal-woo2pdf' ); ?></li>
@@ -1584,6 +1614,8 @@ class RW2P_Admin {
 			__( '4 Visual Templates & Color Presets', 'royal-woo2pdf' ),
 			__( 'Custom Drag-and-Drop Category Order', 'royal-woo2pdf' ),
 			__( 'PDF Category Bookmarks (Optional)', 'royal-woo2pdf' ),
+			__( 'Table of Contents: List & Thumbnails (Optional)', 'royal-woo2pdf' ),
+			__( 'Product QR Codes (Offline Vector, Optional)', 'royal-woo2pdf' ),
 			__( 'Clickable Product Links (Optional)', 'royal-woo2pdf' ),
 			__( 'Order on WhatsApp Link (Optional)', 'royal-woo2pdf' ),
 			__( 'NEW & FEATURED Badges (Optional)', 'royal-woo2pdf' ),

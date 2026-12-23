@@ -27,8 +27,11 @@ $show_disc    = ! empty( $settings['show_discount_badge'] );
 $show_new     = ! empty( $settings['show_new_badge'] );
 $show_feat    = ! empty( $settings['show_featured_badge'] );
 $enable_links = ! isset( $settings['enable_product_links'] ) || ! empty( $settings['enable_product_links'] );
+$show_qr      = ! empty( $settings['show_product_qr'] );
 $show_wa      = ! empty( $settings['show_whatsapp_order_link'] );
 $use_bn       = ! empty( $settings['use_bangla_numerals'] );
+$qr_size      = ( 4 === $cols ) ? '0.44' : ( ( 2 === $cols ) ? '0.58' : '0.50' );
+$qr_col_w     = ( 4 === $cols ) ? '40' : ( ( 2 === $cols ) ? '50' : '44' );
 ?>
 <div class="rw2p-tpl-<?php echo esc_attr( $template_slug ); ?>">
 	<?php foreach ( $rows as $row ) : ?>
@@ -116,18 +119,43 @@ $use_bn       = ! empty( $settings['use_bangla_numerals'] );
 								</tr>
 								<tr>
 									<td class="rw2p-price-box">
-										<?php if ( ! empty( $item['call_price'] ) ) : ?>
-											<span class="rw2p-price-call"><?php echo esc_html( $item['price_text'] ); ?></span>
+										<?php if ( $show_qr && ! empty( $item['url'] ) ) : ?>
+											<table width="100%" cellpadding="0" cellspacing="0">
+												<tr>
+													<td valign="middle">
+														<?php if ( ! empty( $item['call_price'] ) ) : ?>
+															<span class="rw2p-price-call"><?php echo esc_html( $item['price_text'] ); ?></span>
+														<?php else : ?>
+															<span class="rw2p-price-sale"><?php echo esc_html( $item['price_text'] ); ?></span>
+															<?php if ( $show_sale && ! empty( $item['is_on_sale'] ) && '' !== $item['regular_text'] ) : ?>
+																<br /><span class="rw2p-price-regular"><?php echo esc_html( $item['regular_text'] ); ?></span>
+															<?php endif; ?>
+														<?php endif; ?>
+														<?php if ( $show_wa && ! empty( $item['whatsapp_url'] ) ) : ?>
+															<div class="rw2p-wa-wrap">
+																<a class="rw2p-wa-link" href="<?php echo esc_url( $item['whatsapp_url'] ); ?>"><?php esc_html_e( 'Order on WhatsApp', 'royal-woo2pdf' ); ?></a>
+															</div>
+														<?php endif; ?>
+													</td>
+													<td align="right" valign="middle" width="<?php echo esc_attr( $qr_col_w ); ?>">
+														<barcode code="<?php echo esc_attr( esc_url_raw( $item['url'] ) ); ?>" type="QR" class="rw2p-qr-code" size="<?php echo esc_attr( $qr_size ); ?>" error="L" disableborder="1" />
+													</td>
+												</tr>
+											</table>
 										<?php else : ?>
-											<span class="rw2p-price-sale"><?php echo esc_html( $item['price_text'] ); ?></span>
-											<?php if ( $show_sale && ! empty( $item['is_on_sale'] ) && '' !== $item['regular_text'] ) : ?>
-												&nbsp;<span class="rw2p-price-regular"><?php echo esc_html( $item['regular_text'] ); ?></span>
+											<?php if ( ! empty( $item['call_price'] ) ) : ?>
+												<span class="rw2p-price-call"><?php echo esc_html( $item['price_text'] ); ?></span>
+											<?php else : ?>
+												<span class="rw2p-price-sale"><?php echo esc_html( $item['price_text'] ); ?></span>
+												<?php if ( $show_sale && ! empty( $item['is_on_sale'] ) && '' !== $item['regular_text'] ) : ?>
+													&nbsp;<span class="rw2p-price-regular"><?php echo esc_html( $item['regular_text'] ); ?></span>
+												<?php endif; ?>
 											<?php endif; ?>
-										<?php endif; ?>
-										<?php if ( $show_wa && ! empty( $item['whatsapp_url'] ) ) : ?>
-											<div class="rw2p-wa-wrap">
-												<a class="rw2p-wa-link" href="<?php echo esc_url( $item['whatsapp_url'] ); ?>"><?php esc_html_e( 'Order on WhatsApp', 'royal-woo2pdf' ); ?></a>
-											</div>
+											<?php if ( $show_wa && ! empty( $item['whatsapp_url'] ) ) : ?>
+												<div class="rw2p-wa-wrap">
+													<a class="rw2p-wa-link" href="<?php echo esc_url( $item['whatsapp_url'] ); ?>"><?php esc_html_e( 'Order on WhatsApp', 'royal-woo2pdf' ); ?></a>
+												</div>
+											<?php endif; ?>
 										<?php endif; ?>
 									</td>
 								</tr>

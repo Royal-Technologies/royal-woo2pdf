@@ -4,7 +4,7 @@ Tags: woocommerce, pdf, catalog, price list, product catalog
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 26.12.23.3
+Stable tag: 26.12.23.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,6 +72,8 @@ No. It appears only once under the first matching category in category order.
 * Improvement: Improved Grid product card spacing using table-based badge rows and increased padding/line-height so badges, titles, descriptions, and prices have clean breathing room.
 * Feature: Added custom category ordering in Settings with drag-and-drop, Up/Down move buttons, and Reset Order, applied in both Include and Exclude modes with fallback to WooCommerce order and name.
 * Feature: Added optional PDF category bookmarks (sidebar outline).
+* Feature: Added optional Table of Contents page right after the cover page with Classic List and Category Thumbnails styles, clickable category links, product counts, and accurate page numbers.
+* Feature: Added optional offline vector QR code per product linking to the product page (powered by bundled mpdf/qrcode).
 * Feature: Added optional toggle for clickable product links and optional "Order on WhatsApp" links with customizable message template.
 * Feature: Added optional NEW badge (configurable day window) and FEATURED badge for products.
 * Feature: Added optional Bengali numerals mode for prices, discount percentages, category counts, dates, and PDF page numbers.

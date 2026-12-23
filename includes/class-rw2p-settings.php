@@ -85,6 +85,7 @@ class RW2P_Settings {
 			'new_badge_days'          => 30,
 			'show_featured_badge'     => 0,
 			'enable_product_links'    => 1,
+			'show_product_qr'         => 0,
 			'show_whatsapp_order_link' => 0,
 			'whatsapp_order_text'     => __( 'Hello, I would like to order: {name} ({price})', 'royal-woo2pdf' ),
 			'use_bangla_numerals'     => 0,
@@ -96,6 +97,8 @@ class RW2P_Settings {
 			'paper'                   => 'portrait',
 			'image_size'              => 'medium',
 			'enable_pdf_bookmarks'    => 0,
+			'show_toc_page'           => 0,
+			'toc_style'               => 'list',
 			'show_cover_page'         => 1,
 			'cover_design'            => 'auto',
 			'show_header_shop_name'   => 1,
@@ -132,6 +135,24 @@ class RW2P_Settings {
 			'bold'    => array(
 				'label'       => __( 'Bold Tech', 'royal-woo2pdf' ),
 				'description' => __( 'High-contrast dark header bars and punchy accent callouts for tech shops.', 'royal-woo2pdf' ),
+			),
+		);
+	}
+
+	/**
+	 * Return available Table of Contents page styles.
+	 *
+	 * @return array
+	 */
+	public static function get_toc_styles() {
+		return array(
+			'list'       => array(
+				'label'       => __( 'Classic List (Dotted Leaders & Page Numbers)', 'royal-woo2pdf' ),
+				'description' => __( 'Compact rows with category names, product counts, dotted leaders, and clickable page numbers.', 'royal-woo2pdf' ),
+			),
+			'thumbnails' => array(
+				'label'       => __( 'Category Thumbnails (Visual Cards)', 'royal-woo2pdf' ),
+				'description' => __( 'Grid cards with category thumbnail (or first product image), product count, and clickable page badge.', 'royal-woo2pdf' ),
 			),
 		);
 	}
@@ -330,9 +351,11 @@ class RW2P_Settings {
 			'show_new_badge',
 			'show_featured_badge',
 			'enable_product_links',
+			'show_product_qr',
 			'show_whatsapp_order_link',
 			'use_bangla_numerals',
 			'enable_pdf_bookmarks',
+			'show_toc_page',
 			'show_cover_page',
 			'show_header_shop_name',
 			'category_page_break',
@@ -374,6 +397,10 @@ class RW2P_Settings {
 		$allowed_covers        = array_keys( self::get_cover_designs() );
 		$cover_design          = isset( $input['cover_design'] ) ? sanitize_key( $input['cover_design'] ) : 'auto';
 		$clean['cover_design'] = in_array( $cover_design, $allowed_covers, true ) ? $cover_design : 'auto';
+
+		$allowed_toc_styles = array_keys( self::get_toc_styles() );
+		$toc_style          = isset( $input['toc_style'] ) ? sanitize_key( $input['toc_style'] ) : 'list';
+		$clean['toc_style'] = in_array( $toc_style, $allowed_toc_styles, true ) ? $toc_style : 'list';
 
 		$allowed_image_sizes = array( 'thumbnail', 'woocommerce_thumbnail', 'medium', 'full' );
 		$image_size          = isset( $input['image_size'] ) ? sanitize_key( $input['image_size'] ) : 'medium';

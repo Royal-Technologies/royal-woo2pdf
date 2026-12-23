@@ -303,6 +303,9 @@ class RW2P_Generator {
 			$mpdf          = $this->create_mpdf_instance();
 			$palette       = $this->build_palette();
 			$use_bn        = ! empty( $this->settings['use_bangla_numerals'] );
+			$enable_toc    = ! empty( $this->settings['show_toc_page'] ) && ! $is_preview;
+			$toc_style     = ( isset( $this->settings['toc_style'] ) && 'thumbnails' === $this->settings['toc_style'] ) ? 'thumbnails' : 'list';
+			$is_landscape  = ( 'landscape' === $this->settings['paper'] );
 			$generated_at  = current_time( 'Y-m-d H:i:s' );
 			$display_date  = date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $generated_at ) );
 			if ( $use_bn ) {
@@ -369,9 +372,13 @@ class RW2P_Generator {
 			$first_category   = true;
 			$cat_break        = ! empty( $this->settings['category_page_break'] );
 			$tpl_file         = ( 'list' === $layout ) ? 'pdf-list.php' : 'pdf-grid.php';
+			$toc_entries      = array();
+			$toc_entry_map    = array();
 
 			foreach ( $categories as $term ) {
 				$cat_items_rendered = 0;
+				$cat_first_img_id   = 0;
+				$cat_first_img_path = '';
 				$page               = 1;
 				$pending_items      = array();
 				$heading_written    = false;
@@ -410,6 +417,13 @@ class RW2P_Generator {
 
 						$total_products++;
 						foreach ( $items as $item ) {
+							if ( 0 === $cat_first_img_id && '' === $cat_first_img_path && $enable_toc && 'thumbnails' === $toc_style ) {
+								if ( ! empty( $item['image_path'] ) ) {
+									$cat_first_img_path = $item['image_path'];
+								} elseif ( ! empty( $item['image_id'] ) ) {
+									$cat_first_img_id = absint( $item['image_id'] );
+								}
+							}
 							$pending_items[] = $item;
 							$cat_items_rendered++;
 							$total_items++;
@@ -478,6 +492,31 @@ class RW2P_Generator {
 					$mpdf->WriteHTML( $this->render_template( $tpl_file, $batch_ctx ), \Mpdf\HTMLParserMode::HTML_BODY );
 				}
 
+				if ( $enable_toc && $cat_items_rendered > 0 ) {
+					$term_id   = (int) $term->term_id;
+					$cat_thumb = '';
+					if ( 'thumbnails' === $toc_style ) {
+						$term_thumb_id = absint( get_term_meta( $term_id, 'thumbnail_id', true ) );
+						if ( $term_thumb_id ) {
+							$cat_thumb = $this->resolve_image_path( $term_thumb_id, 'medium' );
+						}
+						if ( '' === $cat_thumb && '' !== $cat_first_img_path ) {
+							$cat_thumb = $cat_first_img_path;
+						}
+						if ( '' === $cat_thumb && $cat_first_img_id ) {
+							$cat_thumb = $this->resolve_image_path( $cat_first_img_id, 'medium' );
+						}
+					}
+					$toc_entry_map[ $term_id ] = count( $toc_entries );
+					$toc_entries[]             = array(
+						'term_id'    => $term_id,
+						'name'       => $term->name,
+						'count'      => $cat_items_rendered,
+						'image_path' => $cat_thumb,
+						'page'       => 0,
+					);
+				}
+
 				if ( $is_preview && $total_items >= $preview_limit ) {
 					break;
 				}
@@ -488,6 +527,53 @@ class RW2P_Generator {
 					'rw2p_no_products',
 					__( 'No visible published products matched your filters. Please check your category and stock settings.', 'royal-woo2pdf' )
 				);
+			}
+
+			// Render Table of Contents pages at the end with exact anchor page numbers, then move right after cover page.
+			if ( $enable_toc && ! empty( $toc_entries ) ) {
+				if ( 'thumbnails' === $toc_style ) {
+					$per_page = $is_landscape ? 8 : 12;
+				} else {
+					$per_page = $is_landscape ? 12 : 19;
+				}
+
+				$toc_chunks      = array_chunk( $toc_entries, $per_page );
+				$toc_page_count  = count( $toc_chunks );
+				$toc_target_page = ! empty( $this->settings['show_cover_page'] ) ? 2 : 1;
+
+				foreach ( $toc_entries as $i => $entry ) {
+					$body_page = $mpdf->get_anchor_page( 'rw2p-cat-' . $entry['term_id'] );
+					if ( $body_page < 1 ) {
+						$body_page = $toc_target_page;
+					}
+					$toc_entries[ $i ]['page'] = $body_page + $toc_page_count;
+				}
+
+				$toc_chunks     = array_chunk( $toc_entries, $per_page );
+				$toc_start_page = (int) $mpdf->page + 1;
+				$start_num      = 1;
+
+				foreach ( $toc_chunks as $chunk_idx => $chunk ) {
+					$mpdf->AddPage( '', '', '', '', '', 10, 10, 24, 18, 6, 6 );
+					$toc_ctx = array_merge(
+						$common_ctx,
+						array(
+							'toc_entries'     => $chunk,
+							'toc_style'       => $toc_style,
+							'toc_page_index'  => $chunk_idx,
+							'toc_total_pages' => $toc_page_count,
+							'toc_start_num'   => $start_num,
+							'total_cats'      => count( $toc_entries ),
+							'total_products'  => $total_items,
+							'is_landscape'    => $is_landscape,
+						)
+					);
+					$mpdf->WriteHTML( $this->render_template( 'pdf-toc.php', $toc_ctx ), \Mpdf\HTMLParserMode::HTML_BODY );
+					$start_num += count( $chunk );
+				}
+
+				$toc_end_page = (int) $mpdf->page;
+				$mpdf->MovePages( $toc_target_page, $toc_start_page, $toc_end_page );
 			}
 
 			$page_count = (int) $mpdf->page;
@@ -1003,6 +1089,7 @@ class RW2P_Generator {
 		return array(
 			'name'         => $name,
 			'sku'          => $sku,
+			'image_id'     => absint( $image_id ),
 			'image_path'   => $image_path,
 			'short_desc'   => $clean_desc,
 			'category'     => $cat_name,
@@ -1324,20 +1411,21 @@ class RW2P_Generator {
 		if ( ! empty( $this->settings['enable_pdf_bookmarks'] ) ) {
 			$bookmark = '<bookmark content="' . esc_attr( wp_strip_all_tags( $term->name ) ) . '" level="0" />';
 		}
+		$anchor = '<a name="rw2p-cat-' . absint( $term->term_id ) . '"></a>';
 
 		switch ( $template_slug ) {
 			case 'modern':
-				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-modern"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . ';">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-modern">' . $anchor . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . ';">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
 
 			case 'minimal':
-				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-minimal"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . '; padding-left:0;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['muted'] ) . '; padding-right:0;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-minimal">' . $anchor . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:' . esc_attr( $palette['primary'] ) . '; padding-left:0;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['muted'] ) . '; padding-right:0;">' . $count_html . '</td></tr></table></div>';
 
 			case 'bold':
-				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-bold"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-bold">' . $anchor . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:' . esc_attr( $palette['accent'] ) . '; font-weight:bold;">' . $count_html . '</td></tr></table></div>';
 
 			case 'classic':
 			default:
-				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-classic"><table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:#ffffff;">' . $count_html . '</td></tr></table></div>';
+				return $bookmark . '<div class="rw2p-cat-heading rw2p-cat-classic">' . $anchor . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="rw2p-cat-title-cell" style="color:#ffffff;">' . $name . '</td><td class="rw2p-cat-count-cell" align="right" style="color:#ffffff;">' . $count_html . '</td></tr></table></div>';
 		}
 	}
 
@@ -1825,6 +1913,154 @@ class RW2P_Generator {
 			border-top: 3px solid {$p};
 			border-bottom: 1px solid {$brd};
 			padding: 32px 0;
+		}
+
+		/* QR codes */
+		.rw2p-qr-code {
+			color: #0f172a;
+			padding: 0;
+			margin: 0;
+		}
+		.rw2p-qr-box {
+			background-color: #ffffff;
+			border: 1px solid {$brd};
+			padding: 2px;
+			display: inline-block;
+		}
+		.rw2p-list-qr-cell {
+			text-align: center;
+			vertical-align: middle;
+			padding: 3px 4px;
+		}
+
+		/* Table of Contents */
+		.rw2p-toc-wrap {
+			width: 100%;
+		}
+		.rw2p-toc-head {
+			margin-bottom: 14px;
+		}
+		.rw2p-toc-head-cont {
+			margin-bottom: 10px;
+		}
+		.rw2p-toc-title {
+			font-size: 18pt;
+			font-weight: bold;
+			line-height: 1.2;
+		}
+		.rw2p-toc-head-cont .rw2p-toc-title {
+			font-size: 13pt;
+		}
+		.rw2p-toc-subtitle {
+			font-size: 9pt;
+			color: {$muted};
+			margin-top: 3px;
+		}
+		.rw2p-toc-summary {
+			font-size: 8pt;
+			font-weight: bold;
+			color: {$p};
+			background-color: {$psoft};
+			border: 1px solid {$pmid};
+			padding: 4px 10px;
+		}
+		.rw2p-toc-accent-line {
+			height: 3px;
+			font-size: 1pt;
+			line-height: 3px;
+			margin-top: 8px;
+		}
+		.rw2p-toc-list-table {
+			width: 100%;
+			border-collapse: collapse;
+			border-spacing: 0;
+		}
+		.rw2p-toc-list-table td {
+			padding: 8px 6px;
+			border-bottom: 1px dotted #cbd5e1;
+			vertical-align: middle;
+			font-size: 10pt;
+		}
+		.rw2p-toc-list-zebra td {
+			background-color: {$surf};
+		}
+		.rw2p-toc-idx-cell {
+			font-size: 9.5pt;
+			font-weight: bold;
+		}
+		.rw2p-toc-name-cell {
+			font-size: 10pt;
+		}
+		.rw2p-toc-count-inline {
+			font-size: 8pt;
+			font-weight: normal;
+		}
+		.rw2p-toc-pg-cell {
+			font-size: 10pt;
+			font-weight: bold;
+		}
+		.rw2p-toc-grid {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+			table-layout: fixed;
+		}
+		.rw2p-toc-grid-cell {
+			vertical-align: top;
+			padding: 5px;
+		}
+		.rw2p-toc-card {
+			width: 100%;
+			border-collapse: separate;
+			border-spacing: 0;
+			border: 1px solid {$brd};
+			background-color: #ffffff;
+		}
+		.rw2p-tpl-modern .rw2p-toc-card {
+			border: 1px solid {$pmid};
+			background-color: {$ppale};
+		}
+		.rw2p-tpl-bold .rw2p-toc-card {
+			border: 1px solid #cbd5e1;
+			border-top: 3px solid {$p};
+		}
+		.rw2p-toc-thumb-cell {
+			text-align: center;
+			vertical-align: middle;
+			background-color: #ffffff;
+			padding: 6px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.rw2p-toc-thumb-img {
+			max-width: 100%;
+		}
+		.rw2p-toc-thumb-placeholder {
+			background-color: {$psoft};
+			color: {$p};
+			font-size: 18pt;
+			font-weight: bold;
+			padding: 20px 6px;
+			text-align: center;
+			border: 1px dashed {$pmid};
+		}
+		.rw2p-toc-card-foot {
+			padding: 6px 8px;
+			vertical-align: middle;
+		}
+		.rw2p-toc-card-name {
+			font-size: 8.6pt;
+			font-weight: bold;
+			color: {$text};
+			line-height: 1.25;
+		}
+		.rw2p-toc-card-count {
+			font-size: 7pt;
+			color: {$muted};
+			margin-top: 2px;
+		}
+		.rw2p-toc-page-badge {
+			border-collapse: collapse;
+			border-spacing: 0;
 		}
 		";
 
