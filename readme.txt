@@ -4,7 +4,7 @@ Tags: woocommerce, pdf, catalog, price list, product catalog
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 26.12.23.4
+Stable tag: 26.12.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,9 @@ No. Uninstalling removes settings and cron events, while keeping `wp-content/upl
 No. It appears only once under the first matching category in category order.
 
 == Changelog ==
+
+= 26.12.24 =
+* Improvement: Updated About page to use the centralized Royal Hub Showcase client with 24h caching, offline fallback, live stats (26+ plugins, 13+ Laravel suites), promo banner support, and updated brand hero layout.
 
 = 26.12.23 =
 * Feature: Initial free and open-source release of Royal Woo2PDF.
